@@ -1,5 +1,5 @@
 // List the dates of all saved weekly reflections in the Notion
-// "↩️ Reflection DB" (Type = Weekly).
+// "↩️ Reflection DB" (Type = weeklyType).
 // Returns: { dates: string[] } — each entry is the page's Date property
 // (YYYY-MM-DD; any day inside its week — the client normalizes to the
 // week's Monday).
@@ -8,27 +8,33 @@
 // reflection, without issuing one notion-weekly-get per week.
 
 import { handleOptions, json } from '../_shared/cors.ts';
+import { NOTION_NOT_CONNECTED_ERROR, resolveNotionAuth } from '../_shared/notion-connection.ts';
+import { resolveReflectionConfig, type RequestNotionConfig } from '../_shared/notion-config.ts';
 import { NotionClient, NotionError } from '../_shared/notion.ts';
 
-const NOTION_TOKEN = Deno.env.get('NOTION_TOKEN');
-const REFLECTION_DATA_SOURCE_ID =
-  Deno.env.get('NOTION_REFLECTION_DB_ID') ?? '13954c37-a54c-81dd-99a8-000be2d63f12';
-
-type PageResult = { properties?: { Date?: { date?: { start?: string } } } };
+type PageResult = {
+  properties?: Record<string, { date?: { start?: string } } | undefined>;
+};
 type QueryResponse = {
   results?: PageResult[];
   has_more?: boolean;
   next_cursor?: string | null;
 };
 
+type Body = { config?: RequestNotionConfig };
+
 Deno.serve(async (req) => {
   const cors = handleOptions(req);
   if (cors) return cors;
 
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
-  if (!NOTION_TOKEN) return json({ error: 'NOTION_TOKEN env not set' }, 500);
 
-  const notion = new NotionClient(NOTION_TOKEN);
+  const auth = await resolveNotionAuth(req);
+  if (!auth) return json({ error: NOTION_NOT_CONNECTED_ERROR }, 401);
+
+  const body = (await req.json().catch(() => null)) as Body | null;
+  const reflection = resolveReflectionConfig(body?.config);
+  const notion = new NotionClient(auth.token);
 
   try {
     const dates: string[] = [];
@@ -36,12 +42,15 @@ Deno.serve(async (req) => {
     // Page cap as a runaway guard — 10 × 100 weeklies ≈ 19 years of history.
     for (let i = 0; i < 10; i++) {
       const query = await notion.queryDataSource<QueryResponse>(
-        REFLECTION_DATA_SOURCE_ID,
-        { property: 'Type', select: { equals: 'Weekly' } },
+        reflection.dataSourceId,
+        {
+          property: reflection.properties.type,
+          select: { equals: reflection.weeklyType },
+        },
         { pageSize: 100, startCursor: cursor },
       );
       for (const page of query.results ?? []) {
-        const start = page.properties?.Date?.date?.start;
+        const start = page.properties?.[reflection.properties.date]?.date?.start;
         if (start) dates.push(start.slice(0, 10));
       }
       if (!query.has_more || !query.next_cursor) break;

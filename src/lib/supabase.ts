@@ -2,9 +2,12 @@ import 'react-native-url-polyfill/auto';
 
 import { FunctionsHttpError, createClient, type SupabaseClient } from '@supabase/supabase-js';
 
+import type { DataSourceSummary } from '@/features/notion/mapping-config';
+import { loadNotionMapping, toServerConfig } from '@/features/notion/mapping-config';
 import type { NotionPage } from '@/features/notion/types';
 
 import { getSupabaseEnv } from './env';
+import { secureSessionStorage } from './secure-session-storage';
 
 let _client: SupabaseClient | null = null;
 
@@ -13,12 +16,48 @@ function getClient(): SupabaseClient {
   const { url, anonKey } = getSupabaseEnv();
   _client = createClient(url, anonKey, {
     auth: {
-      persistSession: false,
+      storage: secureSessionStorage,
+      persistSession: true,
+      autoRefreshToken: true,
       detectSessionInUrl: false,
-      autoRefreshToken: false,
     },
   });
   return _client;
+}
+
+/**
+ * Ensure the Supabase client has a session (anonymous is enough — the JWT
+ * just lets Edge Functions resolve a stable user id for per-user Notion
+ * connections/mappings). Never throws: a failure here just leaves the app
+ * running in legacy single-user mode (env-based Notion credentials), which
+ * is why callers can fire-and-forget this on mount.
+ *
+ * Concurrent calls share the same in-flight promise so a burst of mounts
+ * only triggers one `getSession`/`signInAnonymously` round trip.
+ */
+let signInPromise: Promise<void> | null = null;
+
+export async function ensureSignedIn(): Promise<void> {
+  if (signInPromise) return signInPromise;
+  signInPromise = (async () => {
+    try {
+      const { data, error: getSessionError } = await getClient().auth.getSession();
+      if (getSessionError) {
+        console.warn(`ensureSignedIn: getSession failed: ${getSessionError.message}`);
+        return;
+      }
+      if (data.session) return;
+      const { error } = await getClient().auth.signInAnonymously();
+      if (error) {
+        console.warn(`ensureSignedIn: signInAnonymously failed: ${error.message}`);
+      }
+    } catch (err) {
+      console.warn('ensureSignedIn: unexpected error', err);
+    } finally {
+      signInPromise = null;
+    }
+  })();
+  return signInPromise;
 }
 
 async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T> {
@@ -41,8 +80,26 @@ async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T
   return data;
 }
 
+/**
+ * Same as `invoke`, but attaches the user's Notion mapping (data source ids +
+ * property names) as `body.config` when one is configured locally. Functions
+ * that read/write Daily or Reflection pages need this; connection/schema
+ * endpoints (oauth, data source listing) don't.
+ */
+async function invokeWithNotionConfig<T>(
+  name: string,
+  body: Record<string, unknown>,
+): Promise<T> {
+  const mapping = await loadNotionMapping();
+  const config = toServerConfig(mapping);
+  return invoke<T>(name, config ? { ...body, config } : body);
+}
+
 export function invokeNotionTodayGet(payload: { date: string }) {
-  return invoke<{ page: NotionPage | null; bodyMarkdown: string }>('notion-today-get', payload);
+  return invokeWithNotionConfig<{ page: NotionPage | null; bodyMarkdown: string }>(
+    'notion-today-get',
+    payload,
+  );
 }
 
 /**
@@ -55,7 +112,10 @@ export function invokeNotionTodayAppend(payload: {
   timeLabel: string;
   text: string;
 }) {
-  return invoke<{ notionPageId: string; bodyMarkdown: string }>('notion-today-append', payload);
+  return invokeWithNotionConfig<{ notionPageId: string; bodyMarkdown: string }>(
+    'notion-today-append',
+    payload,
+  );
 }
 
 /**
@@ -72,7 +132,7 @@ export function invokeNotionTodaySave(payload: {
   /** Previous body for targeted update; preserves non-text blocks. */
   lastSyncedBody?: string;
 }) {
-  return invoke<{ notionPageId: string }>('notion-today-save', payload);
+  return invokeWithNotionConfig<{ notionPageId: string }>('notion-today-save', payload);
 }
 
 export function invokeAiStructure(payload: {
@@ -138,7 +198,7 @@ export type MonthEntry = {
 };
 
 export function invokeNotionMonthGet(payload: { yearMonth: string }) {
-  return invoke<{ entries: MonthEntry[] }>('notion-month-get', payload);
+  return invokeWithNotionConfig<{ entries: MonthEntry[] }>('notion-month-get', payload);
 }
 
 /**
@@ -147,11 +207,11 @@ export function invokeNotionMonthGet(payload: { yearMonth: string }) {
  * instead of an arbitrary rolling window.
  */
 export function invokeNotionJournalRange() {
-  return invoke<{ earliest: string | null }>('notion-journal-range', {});
+  return invokeWithNotionConfig<{ earliest: string | null }>('notion-journal-range', {});
 }
 
 export function invokeAiWeeklyAnalyze(payload: { weekStart: string; weekEnd: string }) {
-  return invoke<unknown>('ai-weekly-analyze', payload);
+  return invokeWithNotionConfig<unknown>('ai-weekly-analyze', payload);
 }
 
 /**
@@ -165,7 +225,10 @@ export function invokeAiWeeklyAnalyze(payload: { weekStart: string; weekEnd: str
  * with `?? ''`.
  */
 export function invokeNotionWeeklyGet(payload: { weekStart: string; weekEnd: string }) {
-  return invoke<{ page: NotionPage | null; bodyMarkdown?: string }>('notion-weekly-get', payload);
+  return invokeWithNotionConfig<{ page: NotionPage | null; bodyMarkdown?: string }>(
+    'notion-weekly-get',
+    payload,
+  );
 }
 
 /**
@@ -174,7 +237,7 @@ export function invokeNotionWeeklyGet(payload: { weekStart: string; weekEnd: str
  * normalize them to Monday keys. Backs the week picker's reflected marks.
  */
 export function invokeNotionWeeklyList() {
-  return invoke<{ dates: string[] }>('notion-weekly-list', {});
+  return invokeWithNotionConfig<{ dates: string[] }>('notion-weekly-list', {});
 }
 
 /**
@@ -190,7 +253,7 @@ export function invokeNotionWeeklySave(payload: {
   properties: Record<string, unknown>;
   bodyMarkdown?: string;
 }) {
-  return invoke<{ notionPageId: string }>('notion-weekly-save', payload);
+  return invokeWithNotionConfig<{ notionPageId: string }>('notion-weekly-save', payload);
 }
 
 export type GoogleOAuthStatus =
@@ -229,4 +292,44 @@ export function invokeGoogleCalendarList(payload: {
   calendarId?: string;
 }) {
   return invoke<{ events: CalendarEvent[] }>('google-calendar-list', payload);
+}
+
+/**
+ * How this user's Notion workspace is connected:
+ *   - 'oauth'    — per-user OAuth grant (multi-user mode)
+ *   - 'internal' — per-user Internal Integration token
+ *   - 'env'      — legacy server-side NOTION_TOKEN (single-user fallback)
+ */
+export type NotionOAuthStatus =
+  | { connected: false }
+  | {
+      connected: true;
+      authType: 'oauth' | 'internal' | 'env';
+      workspaceName?: string;
+      connectedAt?: string;
+    };
+
+export function invokeNotionOAuthStatus() {
+  return invoke<NotionOAuthStatus>('notion-oauth-status', {});
+}
+
+export function invokeNotionOAuthExchange(payload: { code: string; redirectUri: string }) {
+  return invoke<{ ok: true; workspaceName?: string }>('notion-oauth-exchange', payload);
+}
+
+export function invokeNotionOAuthDisconnect() {
+  return invoke<{ ok: true }>('notion-oauth-disconnect', {});
+}
+
+/** Store a per-user Notion Internal Integration token (OAuth alternative). */
+export function invokeNotionTokenSet(payload: { token: string }) {
+  return invoke<{ ok: true; workspaceName?: string }>('notion-token-set', payload);
+}
+
+export function invokeNotionDataSourceList() {
+  return invoke<{ dataSources: { id: string; title: string }[] }>('notion-datasource-list', {});
+}
+
+export function invokeNotionDataSourceGet(payload: { dataSourceId: string }) {
+  return invoke<DataSourceSummary>('notion-datasource-get', payload);
 }

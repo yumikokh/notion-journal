@@ -36,3 +36,24 @@ export function getGoogleOAuthRedirectUri(): string {
   const { url } = getSupabaseEnv();
   return `${url.replace(/\/$/, '')}/functions/v1/google-oauth-redirect`;
 }
+
+export function getNotionOAuthClientId(): string {
+  const id = process.env.EXPO_PUBLIC_NOTION_OAUTH_CLIENT_ID;
+  if (!id) {
+    throw new Error(
+      'EXPO_PUBLIC_NOTION_OAUTH_CLIENT_ID not set. Add it to .env.local then restart Metro.',
+    );
+  }
+  return id;
+}
+
+/** Whether Notion OAuth is set up on this build; false means UI should offer token entry only. */
+export function isNotionOAuthConfigured(): boolean {
+  return Boolean(process.env.EXPO_PUBLIC_NOTION_OAUTH_CLIENT_ID);
+}
+
+/** Edge Function URL that bounces Notion's redirect back to the app's custom scheme. */
+export function getNotionOAuthRedirectUri(): string {
+  const { url } = getSupabaseEnv();
+  return `${url.replace(/\/$/, '')}/functions/v1/notion-oauth-redirect`;
+}

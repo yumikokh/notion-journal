@@ -10,6 +10,8 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 
+import { HABITS } from './draft';
+
 /**
  * Habit / display-toggle icons.
  *
@@ -32,6 +34,16 @@ const FALLBACK_HABIT_ICON: LucideIcon = SquareCheck;
 
 export function habitIcon(name: string): LucideIcon {
   return KNOWN_HABIT_ICONS[name.toLowerCase()] ?? FALLBACK_HABIT_ICON;
+}
+
+/**
+ * Display label for a habit key. Server month entries key habits by the
+ * lowercase HabitKey; known keys get their HABITS label (e.g. "Output"),
+ * unknown ones fall back to the raw key.
+ */
+export function habitLabel(name: string): string {
+  const match = HABITS.find((h) => h.key === name.toLowerCase());
+  return match?.label ?? name;
 }
 
 export const DIARY_TOGGLE_ICON: LucideIcon = PenLine;

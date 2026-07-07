@@ -87,15 +87,21 @@ export function emptyWeeklyReflection(weekStart: string, weekEnd: string): Weekl
   };
 }
 
+/** Widened REFLECTION_PROPERTY_NAMES shape: same keys, arbitrary column names. */
+export type ReflectionPropertyNameMap = Record<keyof typeof REFLECTION_PROPERTY_NAMES, string>;
+
 /**
  * Convert a Notion Reflection page (its rich_text properties) to the
  * app-side weekly reflection. Returns an empty reflection if `page` is null.
+ * `names` lets a user-configured mapping override the legacy hardcoded
+ * property names.
  */
 export function notionPageToWeeklyReflection(
   page: NotionPage | null,
   weekStart: string,
   weekEnd: string,
   bodyMarkdown = '',
+  names: ReflectionPropertyNameMap = REFLECTION_PROPERTY_NAMES,
 ): WeeklyReflection {
   if (!page) return emptyWeeklyReflection(weekStart, weekEnd);
 
@@ -104,7 +110,7 @@ export function notionPageToWeeklyReflection(
     const prop = props[key];
     return prop?.type === 'rich_text' ? richTextToString(prop.rich_text) : '';
   };
-  const dateProp = props[REFLECTION_PROPERTY_NAMES.date];
+  const dateProp = props[names.date];
   const date = dateProp?.type === 'date' ? dateProp.date?.start ?? null : null;
 
   return {
@@ -112,10 +118,10 @@ export function notionPageToWeeklyReflection(
     weekStart,
     weekEnd,
     date,
-    good: readText(REFLECTION_PROPERTY_NAMES.good),
-    problem: readText(REFLECTION_PROPERTY_NAMES.problem),
-    tryNext: readText(REFLECTION_PROPERTY_NAMES.tryNext),
-    nextGoal: readText(REFLECTION_PROPERTY_NAMES.nextGoal),
+    good: readText(names.good),
+    problem: readText(names.problem),
+    tryNext: readText(names.tryNext),
+    nextGoal: readText(names.nextGoal),
     bodyMarkdown,
   };
 }
@@ -128,13 +134,16 @@ export type NotionReflectionUpdate = { properties: Record<string, unknown> };
  * on update), so they are intentionally not included here. A blank field
  * maps to an empty rich_text array, which clears the cell in Notion.
  */
-export function reflectionToNotionUpdate(r: WeeklyReflection): NotionReflectionUpdate {
+export function reflectionToNotionUpdate(
+  r: WeeklyReflection,
+  names: ReflectionPropertyNameMap = REFLECTION_PROPERTY_NAMES,
+): NotionReflectionUpdate {
   return {
     properties: {
-      [REFLECTION_PROPERTY_NAMES.good]: richTextPayload(r.good),
-      [REFLECTION_PROPERTY_NAMES.problem]: richTextPayload(r.problem),
-      [REFLECTION_PROPERTY_NAMES.tryNext]: richTextPayload(r.tryNext),
-      [REFLECTION_PROPERTY_NAMES.nextGoal]: richTextPayload(r.nextGoal),
+      [names.good]: richTextPayload(r.good),
+      [names.problem]: richTextPayload(r.problem),
+      [names.tryNext]: richTextPayload(r.tryNext),
+      [names.nextGoal]: richTextPayload(r.nextGoal),
     },
   };
 }

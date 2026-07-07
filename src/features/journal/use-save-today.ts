@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { rescheduleFromCache } from '@/features/notifications/reschedule-from-cache';
 import { snapshotToNotionUpdate } from '@/features/notion/mapping';
-import { PROPERTY_NAMES } from '@/features/notion/types';
+import { dailyPropertyNames, loadNotionMapping } from '@/features/notion/mapping-config';
 import type { TodayEntrySnapshot } from '@/features/notion/types';
 import { invokeNotionTodaySave, type MonthEntry } from '@/lib/supabase';
 
@@ -28,7 +28,10 @@ export function useSaveAll() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ snapshot, lastSyncedBody }: SaveInput): Promise<TodayEntrySnapshot> => {
-      const { properties } = snapshotToNotionUpdate(snapshot);
+      const { properties } = snapshotToNotionUpdate(
+        snapshot,
+        dailyPropertyNames(await loadNotionMapping()),
+      );
 
       const isNewPage = !snapshot.notionPageId;
       const bodyChanged = lastSyncedBody !== null && snapshot.bodyMarkdown !== lastSyncedBody;
@@ -72,8 +75,9 @@ export function useSaveAll() {
 
 /**
  * Project a TodayEntrySnapshot to the MonthEntry shape the calendar uses.
- * The server keys habits by raw Notion property name (e.g. "Output"); we
- * remap from the app-side lowercase HabitKey via PROPERTY_NAMES.
+ * Both sides key habits by the app-side lowercase HabitKey — the server
+ * (`notion-month-get`) translates the user's mapped Notion column names
+ * back to app keys, so this projection can pass them through as-is.
  */
 export function snapshotToMonthEntry(snap: TodayEntrySnapshot): MonthEntry | null {
   if (!snap.notionPageId) return null;
@@ -83,13 +87,7 @@ export function snapshotToMonthEntry(snap: TodayEntrySnapshot): MonthEntry | nul
     feeling: snap.feeling,
     feelingColor: snap.feelingColor,
     icon: snap.icon,
-    habits: {
-      [PROPERTY_NAMES.output]: snap.habits.output,
-      [PROPERTY_NAMES.book]: snap.habits.book,
-      [PROPERTY_NAMES.design]: snap.habits.design,
-      [PROPERTY_NAMES.english]: snap.habits.english,
-      [PROPERTY_NAMES.exercise]: snap.habits.exercise,
-    },
+    habits: { ...snap.habits },
     diary: snap.diary,
     coverUrl: snap.coverUrl,
   };

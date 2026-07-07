@@ -9,6 +9,7 @@ import { ThemedText } from '@/components/themed-text';
 import { BottomTabInset, Spacing } from '@/constants/theme';
 import { GoogleSection } from '@/features/calendar/components/google-section';
 import { ReminderSection } from '@/features/notifications/components/reminder-section';
+import { NotionSection } from '@/features/notion/components/notion-section';
 import {
   clearCustomPrompt,
   loadCustomPrompt,
@@ -83,6 +84,8 @@ export function SettingsScreen() {
         </View>
 
         <ReminderSection />
+
+        <NotionSection />
 
         <GoogleSection />
 

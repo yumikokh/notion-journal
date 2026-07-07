@@ -140,6 +140,36 @@ export class NotionClient {
     });
   }
 
+  /**
+   * POST /v1/search — general Notion search. Used to list the data
+   * sources a connection can see (mapping-setup screen's picker).
+   */
+  search<T = unknown>(
+    filter: unknown,
+    options: { pageSize?: number; startCursor?: string } = {},
+  ): Promise<T> {
+    const body: Record<string, unknown> = { page_size: options.pageSize ?? 100 };
+    if (filter !== undefined) body.filter = filter;
+    if (options.startCursor) body.start_cursor = options.startCursor;
+    return this.request('search', `${NOTION_BASE}/search`, {
+      method: 'POST',
+      headers: this.headers(true),
+      body: JSON.stringify(body),
+    });
+  }
+
+  /**
+   * GET /v1/data_sources/{id} — schema (properties) for the
+   * mapping-setup screen's property picker.
+   */
+  getDataSource<T = unknown>(dataSourceId: string): Promise<T> {
+    return this.request(
+      'get data source',
+      `${NOTION_BASE}/data_sources/${dataSourceId}`,
+      { headers: this.headers() },
+    );
+  }
+
   /** GET /v1/pages/{id}/markdown → returns the page body as enhanced markdown. */
   getPageMarkdown(
     pageId: string,

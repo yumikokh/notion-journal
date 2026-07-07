@@ -1,9 +1,14 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { loadNotionMapping } from '@/features/notion/mapping-config';
 import { invokeNotionWeeklySave } from '@/lib/supabase';
 
 import { formatWeekLabel } from './week-range';
-import { reflectionToNotionUpdate, type WeeklyReflection } from './weekly-reflection';
+import {
+  REFLECTION_PROPERTY_NAMES,
+  reflectionToNotionUpdate,
+  type WeeklyReflection,
+} from './weekly-reflection';
 
 /**
  * Save a weekly reflection to the Reflection DB.
@@ -17,7 +22,11 @@ export function useSaveWeeklyReflection() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (reflection: WeeklyReflection): Promise<WeeklyReflection> => {
-      const { properties } = reflectionToNotionUpdate(reflection);
+      const mapping = await loadNotionMapping();
+      const { properties } = reflectionToNotionUpdate(
+        reflection,
+        mapping.reflection?.properties ?? REFLECTION_PROPERTY_NAMES,
+      );
       const { notionPageId } = await invokeNotionWeeklySave({
         notionPageId: reflection.notionPageId,
         date: reflection.weekEnd, // anchor a new page on the week's Sunday

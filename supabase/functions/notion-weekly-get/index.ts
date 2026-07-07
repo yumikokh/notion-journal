@@ -8,11 +8,11 @@
 // for it, so edits made directly in Notion are reflected back in the app.
 //
 // The Reflection DB (a data source) holds KPT-style retrospectives shared
-// by Weekly and Monthly entries via its `Type` select:
-//   よかったこと / よくなかったこと / トライできること / 次の具体目標 (rich_text)
-//   Type (select: Weekly | Monthly), Date (date), Name (title)
+// by Weekly and Monthly entries via its `Type` select. Data source ID and
+// property names come from `resolveReflectionConfig` (per-request
+// `body.config`, falling back to env / legacy defaults).
 //
-// A week's reflection is matched by Type = "Weekly" AND Date within the
+// A week's reflection is matched by Type = weeklyType AND Date within the
 // Monday→Sunday window, so it is found regardless of which day inside the
 // week the page happens to be dated.
 //
@@ -20,15 +20,14 @@
 // ふりかえりに専念するため、この関数は Reflection DB のみを読む。
 
 import { handleOptions, json } from '../_shared/cors.ts';
+import { NOTION_NOT_CONNECTED_ERROR, resolveNotionAuth } from '../_shared/notion-connection.ts';
+import { resolveReflectionConfig, type RequestNotionConfig } from '../_shared/notion-config.ts';
 import { NotionClient, NotionError } from '../_shared/notion.ts';
-
-const NOTION_TOKEN = Deno.env.get('NOTION_TOKEN');
-const REFLECTION_DATA_SOURCE_ID =
-  Deno.env.get('NOTION_REFLECTION_DB_ID') ?? '13954c37-a54c-81dd-99a8-000be2d63f12';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 type QueryResponse = { results?: { id: string }[] };
+type Body = { weekStart?: string; weekEnd?: string; config?: RequestNotionConfig };
 
 /** Day after `yyyyMmDd` (UTC), used as an exclusive upper Date bound. */
 function nextDay(yyyyMmDd: string): string {
@@ -42,11 +41,11 @@ Deno.serve(async (req) => {
   if (cors) return cors;
 
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
-  if (!NOTION_TOKEN) return json({ error: 'NOTION_TOKEN env not set' }, 500);
 
-  const body = (await req.json().catch(() => null)) as
-    | { weekStart?: string; weekEnd?: string }
-    | null;
+  const auth = await resolveNotionAuth(req);
+  if (!auth) return json({ error: NOTION_NOT_CONNECTED_ERROR }, 401);
+
+  const body = (await req.json().catch(() => null)) as Body | null;
   if (!body?.weekStart || !DATE_RE.test(body.weekStart)) {
     return json({ error: 'weekStart (YYYY-MM-DD) is required' }, 400);
   }
@@ -57,14 +56,18 @@ Deno.serve(async (req) => {
     return json({ error: 'weekStart must be <= weekEnd' }, 400);
   }
 
-  const notion = new NotionClient(NOTION_TOKEN);
+  const reflection = resolveReflectionConfig(body.config);
+  const notion = new NotionClient(auth.token);
 
   try {
-    const query = await notion.queryDataSource<QueryResponse>(REFLECTION_DATA_SOURCE_ID, {
+    const query = await notion.queryDataSource<QueryResponse>(reflection.dataSourceId, {
       and: [
-        { property: 'Type', select: { equals: 'Weekly' } },
-        { property: 'Date', date: { on_or_after: body.weekStart } },
-        { property: 'Date', date: { before: nextDay(body.weekEnd) } },
+        {
+          property: reflection.properties.type,
+          select: { equals: reflection.weeklyType },
+        },
+        { property: reflection.properties.date, date: { on_or_after: body.weekStart } },
+        { property: reflection.properties.date, date: { before: nextDay(body.weekEnd) } },
       ],
     });
     const page = query.results?.[0] ?? null;
