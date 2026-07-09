@@ -1,20 +1,29 @@
+/* eslint-disable react-hooks/immutability --
+   Reanimated shared values are mutated via `.value` by design; the rule
+   can't tell them apart from React state. */
+import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import * as ImagePicker from 'expo-image-picker';
 import { ArrowUp, Camera, Check, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Animated,
   Keyboard,
-  KeyboardAvoidingView,
   Modal,
-  PanResponder,
-  Platform,
   Pressable,
   StyleSheet,
   TextInput,
   View,
-  useWindowDimensions,
 } from 'react-native';
+import Animated, {
+  FadeInDown,
+  FadeOut,
+  runOnJS,
+  useAnimatedKeyboard,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
@@ -23,7 +32,6 @@ import {
   CoverCropModal,
   type CropSource,
 } from '@/features/journal/components/cover-crop-modal';
-import { DayDrawerContent } from '@/features/journal/components/day-drawer';
 import { FeelingPicker } from '@/features/journal/components/feeling-picker';
 import { HabitChecks } from '@/features/journal/components/habit-checks';
 import type { CropRect } from '@/features/journal/cover-crop';
@@ -31,6 +39,7 @@ import { FEELINGS, type Feeling, type HabitKey } from '@/features/journal/draft'
 import { useMonthEntries } from '@/features/journal/use-month-entries';
 import { useTodayEntry } from '@/features/journal/use-today-entry';
 import { useUploadCover } from '@/features/journal/use-upload-cover';
+import { sheetBottomPadding } from '@/features/today/capture-sheet-layout';
 import { formatTimeLabel } from '@/features/today/today-log';
 import { useAppendLog } from '@/features/today/use-append-log';
 import { toggledHabits, useQuickState } from '@/features/today/use-quick-state';
@@ -48,8 +57,12 @@ const EMPTY_HABITS = {
   exercise: false,
 } as const;
 
-/** Composer height when the sheet is at rest (content only; insets added). */
-const COMPACT_CONTENT_HEIGHT = 330;
+const glassOk = isLiquidGlassAvailable();
+
+/** Slide distance to assume before the sheet has reported its height. */
+const SLIDE_FALLBACK = 420;
+
+const PRESENT_SPRING = { damping: 26, stiffness: 260, mass: 1 };
 
 type CaptureSheetProps = {
   visible: boolean;
@@ -58,179 +71,66 @@ type CaptureSheetProps = {
 };
 
 /**
- * The きろく sheet — a custom JS bottom sheet over the calendar. At rest it
- * is the minimal composer (feeling / habits / cover shortcut / quick log).
- * Dragging the grabber up morphs the SAME sheet into today's full day
- * editor (DayDrawerContent): the container springs to full height while
- * the contents cross-fade, so the transition reads as one surface growing
- * — not two modals swapping. Built in JS because the native formSheet
- * neither reports detent changes nor resizes its content per detent.
+ * The きろく sheet — the compact composer (feeling / habits / cover shortcut
+ * / quick log) over the calendar. Full-day editing lives in the DayDrawer,
+ * opened from a calendar cell; this sheet stays single-purpose.
+ *
+ * Built by hand (not a native sheet) so the keyboard can be part of the
+ * design: all motion runs on the UI thread via Reanimated, and
+ * `useAnimatedKeyboard` tracks the real keyboard frame every frame. The
+ * sheet's bottom padding is `max(keyboard, home-indicator inset)`, which
+ * both rides the keyboard with zero lag and keeps the sheet's surface
+ * extending BEHIND the keyboard — so the rounded corners of the iOS 26
+ * keyboard reveal sheet background, not the dimmed screen behind it.
  */
 export function CaptureSheet({ visible, onClose, feelingColors }: CaptureSheetProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { height: screenH } = useWindowDimensions();
+  const keyboard = useAnimatedKeyboard();
+  const insetBottom = insets.bottom;
 
-  const compactH = COMPACT_CONTENT_HEIGHT + Math.max(insets.bottom, Spacing.three);
-  const fullH = screenH - insets.top - Spacing.two;
+  const presented = useSharedValue(0); // 0 = offscreen, 1 = presented
 
-  const [expanded, setExpanded] = useState(false);
-  const [heightAnim] = useState(() => new Animated.Value(compactH));
-  const [backdropAnim] = useState(() => new Animated.Value(0));
-  const [composerFade] = useState(() => new Animated.Value(1));
-  const [drawerFade] = useState(() => new Animated.Value(0));
-  // Presentation is hand-animated (slide + backdrop fade in parallel):
-  // Modal's own animation fires onShow only after the slide finishes,
-  // which made the backdrop appear late.
-  const [slideAnim] = useState(() => new Animated.Value(1)); // 1 = offscreen
+  // Measured once, only to size the slide-in distance.
+  const [slideH, setSlideH] = useState(0);
 
   useEffect(() => {
     if (!visible) return;
-    Animated.parallel([
-      Animated.timing(backdropAnim, { toValue: 1, duration: 200, useNativeDriver: false }),
-      Animated.spring(slideAnim, {
-        toValue: 0,
-        useNativeDriver: false,
-        friction: 11,
-        tension: 70,
-      }),
-    ]).start();
-  }, [visible, backdropAnim, slideAnim]);
+    presented.value = withSpring(1, PRESENT_SPRING);
+  }, [visible, presented]);
 
   const close = useCallback(() => {
     Keyboard.dismiss();
-    Animated.parallel([
-      Animated.timing(backdropAnim, { toValue: 0, duration: 160, useNativeDriver: false }),
-      Animated.timing(slideAnim, { toValue: 1, duration: 180, useNativeDriver: false }),
-      // Shrink while sliding so a fully-expanded sheet also clears the screen.
-      Animated.timing(heightAnim, { toValue: compactH, duration: 180, useNativeDriver: false }),
-    ]).start(() => {
-      onClose();
-      // Reset to the composer for the next open — leaving this until here
-      // (not on open) is what prevents a one-frame flash of the previous
-      // expanded state.
-      setExpanded(false);
-      heightAnim.setValue(compactH);
-      composerFade.setValue(1);
-      drawerFade.setValue(0);
+    presented.value = withTiming(0, { duration: 200 }, (finished) => {
+      if (finished) runOnJS(onClose)();
     });
-  }, [onClose, backdropAnim, slideAnim, heightAnim, composerFade, drawerFade, compactH]);
+  }, [presented, onClose]);
 
-  const expand = useCallback(() => {
-    Keyboard.dismiss();
-    setExpanded(true);
-    Animated.parallel([
-      Animated.spring(heightAnim, {
-        toValue: fullH,
-        useNativeDriver: false,
-        friction: 10,
-        tension: 60,
-      }),
-      Animated.timing(composerFade, { toValue: 0, duration: 160, useNativeDriver: false }),
-      Animated.timing(drawerFade, { toValue: 1, duration: 220, useNativeDriver: false }),
-    ]).start();
-  }, [heightAnim, composerFade, drawerFade, fullH]);
-
-  const collapse = useCallback(() => {
-    setExpanded(false);
-    Animated.parallel([
-      Animated.spring(heightAnim, {
-        toValue: compactH,
-        useNativeDriver: false,
-        friction: 10,
-        tension: 60,
-      }),
-      Animated.timing(composerFade, { toValue: 1, duration: 220, useNativeDriver: false }),
-      Animated.timing(drawerFade, { toValue: 0, duration: 160, useNativeDriver: false }),
-    ]).start();
-  }, [heightAnim, composerFade, drawerFade, compactH]);
-
-  // Grabber drag: follow the finger, then snap to full / compact / closed.
-  const live = useRef({ expanded, compactH, fullH, expand, collapse, close, heightAnim });
-  useEffect(() => {
-    live.current = { expanded, compactH, fullH, expand, collapse, close, heightAnim };
-  }, [expanded, compactH, fullH, expand, collapse, close, heightAnim]);
-  const [pan, setPan] = useState<ReturnType<typeof PanResponder.create> | null>(null);
-  useEffect(() => {
-    setPan(
-      PanResponder.create({
-        onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dy) > 8,
-        onPanResponderMove: (_e, g) => {
-          const s = live.current;
-          const base = s.expanded ? s.fullH : s.compactH;
-          const next = Math.min(s.fullH, Math.max(120, base - g.dy));
-          s.heightAnim.setValue(next);
-        },
-        onPanResponderRelease: (_e, g) => {
-          const s = live.current;
-          const base = s.expanded ? s.fullH : s.compactH;
-          const current = base - g.dy;
-          if (!s.expanded && (g.dy > 90 || g.vy > 1.2)) {
-            s.close();
-          } else if (current > (s.compactH + s.fullH) / 2) {
-            s.expand();
-          } else {
-            s.collapse();
-          }
-        },
-      }),
-    );
-  }, []);
+  const backdropStyle = useAnimatedStyle(() => ({ opacity: presented.value }));
+  const slideDistance = (slideH || SLIDE_FALLBACK) + 80;
+  const sheetStyle = useAnimatedStyle(() => ({
+    paddingBottom: sheetBottomPadding(keyboard.height.value, insetBottom),
+    // Adding the keyboard to the slide distance keeps the sheet fully
+    // offscreen at progress 0 even while the keyboard is already rising.
+    transform: [
+      { translateY: (1 - presented.value) * (slideDistance + keyboard.height.value) },
+    ],
+  }));
 
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={close}>
       <View style={styles.flexEnd}>
-        <Animated.View style={[styles.backdrop, { opacity: backdropAnim }]}>
+        <Animated.View style={[styles.backdrop, backdropStyle]}>
           <Pressable style={styles.flex} accessibilityLabel="きろくを閉じる" onPress={close} />
         </Animated.View>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          pointerEvents="box-none">
-          <Animated.View
-            style={[
-              styles.sheet,
-              {
-                height: heightAnim,
-                backgroundColor: theme.background,
-                transform: [
-                  {
-                    translateY: slideAnim.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [0, compactH + 80],
-                    }),
-                  },
-                ],
-              },
-            ]}>
-            <View style={styles.grabberZone} {...(pan?.panHandlers ?? {})}>
-              {/* Tap is the discoverable fallback for the drag gesture. */}
-              <Pressable
-                onPress={() => (expanded ? collapse() : expand())}
-                accessibilityRole="button"
-                accessibilityLabel={expanded ? 'コンパクトに戻す' : '今日の詳細をひらく'}
-                hitSlop={12}
-                style={styles.grabberPress}>
-                <View style={[styles.grabber, { backgroundColor: theme.backgroundSelected }]} />
-              </Pressable>
-            </View>
-            <Animated.View
-              pointerEvents={expanded ? 'none' : 'auto'}
-              style={[styles.layer, { opacity: composerFade }]}>
-              <Composer feelingColors={feelingColors} onRequestClose={close} />
-            </Animated.View>
-            <Animated.View
-              pointerEvents={expanded ? 'auto' : 'none'}
-              style={[styles.layer, { opacity: drawerFade }]}>
-              {expanded && (
-                <DayDrawerContent
-                  date={toDateKey(new Date())}
-                  onClose={close}
-                  feelingColors={feelingColors}
-                />
-              )}
-            </Animated.View>
-          </Animated.View>
-        </KeyboardAvoidingView>
+        <Animated.View
+          onLayout={(e) => {
+            const h = e.nativeEvent.layout.height;
+            setSlideH((prev) => (prev === 0 ? h : prev));
+          }}
+          style={[styles.sheet, { backgroundColor: theme.background }, sheetStyle]}>
+          <Composer feelingColors={feelingColors} onRequestClose={close} />
+        </Animated.View>
       </View>
     </Modal>
   );
@@ -244,7 +144,6 @@ function Composer({
   onRequestClose: () => void;
 }) {
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const envOk = isSupabaseEnvConfigured();
 
   // Recomputed every render so the sheet targets the new day after midnight.
@@ -274,11 +173,18 @@ function Composer({
   const inputRef = useRef<TextInput>(null);
   const [lastSent, setLastSent] = useState<{ time: string; text: string } | null>(null);
 
-  // Capture-first: focus once the sheet has settled so the keyboard rides
-  // in right after the presentation animation.
+  // The send confirmation is a transient glass toast, not a layout row —
+  // it floats, then leaves on its own.
   useEffect(() => {
-    const timer = setTimeout(() => inputRef.current?.focus(), 450);
+    if (!lastSent) return;
+    const timer = setTimeout(() => setLastSent(null), 2200);
     return () => clearTimeout(timer);
+  }, [lastSent]);
+
+  // Capture-first: focus as soon as the sheet mounts, so the keyboard rides
+  // up together with the sheet's own slide-in — not after it.
+  useEffect(() => {
+    inputRef.current?.focus();
   }, []);
 
   const send = useCallback(() => {
@@ -362,8 +268,7 @@ function Composer({
   const hasCover = Boolean(entry.data?.coverUrl);
 
   return (
-    <View
-      style={[styles.composer, { paddingBottom: Math.max(insets.bottom, Spacing.three) }]}>
+    <View style={styles.composer}>
       <View style={styles.header}>
         <View style={styles.titleGroup}>
           <ThemedText type="subtitle">今日</ThemedText>
@@ -371,37 +276,53 @@ function Composer({
             {dateLabel}
           </ThemedText>
         </View>
+        {/* Glass actions, matching the calendar chrome above the sheet. */}
         <View style={styles.headerActions}>
-          <Pressable
-            onPress={pickCover}
-            disabled={!envOk || coverBusy}
-            accessibilityRole="button"
-            accessibilityLabel="今日のカバー写真を選ぶ"
+          <GlassView
+            glassEffectStyle="regular"
+            isInteractive
             style={[
-              styles.coverBtn,
-              { backgroundColor: hasCover ? theme.accentSoft : theme.backgroundElement },
+              styles.coverGlass,
+              !glassOk && {
+                backgroundColor: hasCover ? theme.accentSoft : theme.backgroundElement,
+              },
             ]}>
-            {coverBusy ? (
-              <ActivityIndicator size="small" color={theme.accent} />
-            ) : (
-              <>
-                <Camera
-                  size={15}
-                  color={hasCover ? theme.accent : theme.textSecondary}
-                  strokeWidth={1.8}
-                />
-                {hasCover && <Check size={13} color={theme.accent} strokeWidth={2.5} />}
-              </>
-            )}
-          </Pressable>
-          <Pressable
-            onPress={onRequestClose}
-            accessibilityRole="button"
-            accessibilityLabel="閉じる"
-            hitSlop={8}
-            style={[styles.closeBtn, { backgroundColor: theme.backgroundElement }]}>
-            <X size={16} color={theme.textSecondary} strokeWidth={2} />
-          </Pressable>
+            <Pressable
+              onPress={pickCover}
+              disabled={!envOk || coverBusy}
+              accessibilityRole="button"
+              accessibilityLabel="今日のカバー写真を選ぶ"
+              style={styles.coverBtnInner}>
+              {coverBusy ? (
+                <ActivityIndicator size="small" color={theme.accent} />
+              ) : (
+                <>
+                  <Camera
+                    size={15}
+                    color={hasCover ? theme.accent : theme.textSecondary}
+                    strokeWidth={1.8}
+                  />
+                  {hasCover && <Check size={13} color={theme.accent} strokeWidth={2.5} />}
+                </>
+              )}
+            </Pressable>
+          </GlassView>
+          <GlassView
+            glassEffectStyle="regular"
+            isInteractive
+            style={[
+              styles.closeGlass,
+              !glassOk && { backgroundColor: theme.backgroundElement },
+            ]}>
+            <Pressable
+              onPress={onRequestClose}
+              accessibilityRole="button"
+              accessibilityLabel="閉じる"
+              hitSlop={8}
+              style={styles.glassBtnInner}>
+              <X size={16} color={theme.textSecondary} strokeWidth={2} />
+            </Pressable>
+          </GlassView>
         </View>
       </View>
 
@@ -412,24 +333,39 @@ function Composer({
       />
       <HabitChecks value={entry.data?.habits ?? EMPTY_HABITS} onToggle={toggleHabit} />
 
-      {/* One fixed-height line keeps the compact sheet height stable; it
-          sits next to the input, where the feedback it reports happens. */}
-      <View style={styles.feedbackLine}>
-        {appendLog.error ? (
+      {/* Errors persist inline until resolved; success is transient. */}
+      {appendLog.error && (
+        <View style={styles.feedbackLine}>
           <ThemedText type="small" style={{ color: theme.danger }} numberOfLines={1}>
             送れませんでした: {appendLog.error.message}
           </ThemedText>
-        ) : lastSent ? (
-          <>
-            <Check size={13} color={theme.accent} strokeWidth={2.5} />
-            <ThemedText type="small" themeColor="textSecondary">
-              {lastSent.time} きろくしました
-            </ThemedText>
-          </>
-        ) : null}
-      </View>
+        </View>
+      )}
 
       <View style={styles.inputRow}>
+        {/* Send confirmation: a glass capsule floating above the input for a
+            moment — feedback without claiming a layout row. */}
+        {lastSent && !appendLog.error && (
+          <View pointerEvents="none" style={styles.toastWrap}>
+            <Animated.View
+              entering={FadeInDown.duration(180)}
+              exiting={FadeOut.duration(220)}>
+              <GlassView
+                glassEffectStyle="regular"
+                style={[
+                  styles.toastGlass,
+                  !glassOk && { backgroundColor: theme.backgroundElement },
+                ]}>
+                <View style={styles.toastInner}>
+                  <Check size={13} color={theme.accent} strokeWidth={2.5} />
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {lastSent.time} きろくしました
+                  </ThemedText>
+                </View>
+              </GlassView>
+            </Animated.View>
+          </View>
+        )}
         <TextInput
           ref={inputRef}
           value={text}
@@ -490,29 +426,8 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 24,
     overflow: 'hidden',
   },
-  grabberZone: {
-    height: 26,
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 2,
-  },
-  grabberPress: {
-    paddingHorizontal: Spacing.five,
-    paddingVertical: Spacing.two,
-  },
-  grabber: {
-    width: 40,
-    height: 5,
-    borderRadius: 3,
-  },
-  layer: {
-    position: 'absolute',
-    top: 26,
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
   composer: {
+    paddingTop: Spacing.three,
     paddingHorizontal: Spacing.four,
     gap: Spacing.three,
   },
@@ -526,18 +441,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.two,
   },
-  coverBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
+  coverGlass: {
     height: 32,
-    paddingHorizontal: Spacing.three,
     borderRadius: 16,
   },
-  closeBtn: {
+  coverBtnInner: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+    paddingHorizontal: Spacing.three,
+  },
+  closeGlass: {
     width: 32,
     height: 32,
     borderRadius: 16,
+  },
+  glassBtnInner: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -556,6 +478,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: Spacing.two,
+  },
+  toastWrap: {
+    position: 'absolute',
+    bottom: '100%',
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    marginBottom: Spacing.two,
+    zIndex: 2,
+  },
+  toastGlass: {
+    borderRadius: 16,
+    overflow: 'hidden',
+  },
+  toastInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    height: 32,
+    paddingHorizontal: Spacing.three,
   },
   input: {
     flex: 1,
