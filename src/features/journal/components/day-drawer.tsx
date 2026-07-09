@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Image as CoverImage } from 'expo-image';
 import { SaveFormat, manipulateAsync } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
@@ -54,6 +55,8 @@ import { useTheme } from '@/hooks/use-theme';
 import { formatJournalTitle } from '@/lib/date';
 import { isSupabaseEnvConfigured } from '@/lib/env';
 
+const glassOk = isLiquidGlassAvailable();
+
 type PendingPhoto = {
   uri: string;
   base64: string;
@@ -98,10 +101,7 @@ export function DayDrawer({ date, onClose, feelingColors }: DayDrawerProps) {
   );
 }
 
-/**
- * The drawer's inner editor, exported so the きろく sheet can morph into
- * it when pulled up to full height (same content, no second modal).
- */
+/** The drawer's inner editor. */
 export function DayDrawerContent({
   date,
   onClose,
@@ -397,14 +397,22 @@ export function DayDrawerContent({
                   </ThemedText>
                 </Pressable>
               )}
-              <Pressable
-                onPress={handleClose}
-                accessibilityRole="button"
-                accessibilityLabel="閉じる"
-                hitSlop={8}
-                style={[styles.closeBtn, { backgroundColor: theme.backgroundElement }]}>
-                <X size={16} color={theme.textSecondary} strokeWidth={2} />
-              </Pressable>
+              <GlassView
+                glassEffectStyle="regular"
+                isInteractive
+                style={[
+                  styles.closeGlass,
+                  !glassOk && { backgroundColor: theme.backgroundElement },
+                ]}>
+                <Pressable
+                  onPress={handleClose}
+                  accessibilityRole="button"
+                  accessibilityLabel="閉じる"
+                  hitSlop={8}
+                  style={styles.glassBtnInner}>
+                  <X size={16} color={theme.textSecondary} strokeWidth={2} />
+                </Pressable>
+              </GlassView>
             </View>
           </View>
 
@@ -769,10 +777,13 @@ const styles = StyleSheet.create({
   saveBtnText: {
     color: '#ffffff',
   },
-  closeBtn: {
+  closeGlass: {
     width: 32,
     height: 32,
     borderRadius: 16,
+  },
+  glassBtnInner: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
