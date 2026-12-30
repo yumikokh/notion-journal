@@ -6,7 +6,8 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
 import { rescheduleFromCache } from '@/features/notifications/reschedule-from-cache';
-import { queryClient } from '@/lib/query-client';
+import { describeError } from '@/features/notion/describe-error';
+import { queryClient, retryFailedQueries } from '@/lib/query-client';
 
 import { classifyFailure, deliverOperation } from './deliver';
 import { Outbox, type OutboxState } from './outbox';
@@ -20,10 +21,13 @@ export const outbox = new Outbox({
   },
   deliver: async (operation) => {
     await deliverOperation(queryClient, operation);
+    // Notion is reachable, so reads that failed can succeed now.
+    void retryFailedQueries(queryClient);
     // A day that just got its first entry no longer needs its reminder.
     if (operation.kind !== 'reflection') void rescheduleFromCache(queryClient).catch(() => {});
   },
   classify: classifyFailure,
+  describe: describeError,
   schedule: (callback, ms) => {
     const timer = setTimeout(callback, ms);
     return () => clearTimeout(timer);

@@ -14,6 +14,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { describeError } from '../describe-error';
 
 export type SheetOption = {
   key: string;
@@ -46,7 +47,7 @@ export function OptionList({
   if (error && options.length === 0) {
     return (
       <ThemedText type="small" style={{ color: theme.danger }} selectable>
-        Notionから読み込めませんでした: {error.message}
+        Notionから読み込めませんでした: {describeError(error)}
       </ThemedText>
     );
   }

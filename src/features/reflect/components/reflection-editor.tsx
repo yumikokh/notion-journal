@@ -23,6 +23,7 @@ import {
 import { hasAnyField, mappedFields, type WeeklyReflection } from '../weekly-reflection';
 import { FieldLabel } from './field-label';
 import { WeekMaterialCard } from './week-material-card';
+import { describeError } from '@/features/notion/describe-error';
 
 type Props = {
   range: WeekRange;
@@ -147,7 +148,7 @@ export function ReflectionEditor({
             下書きをつくれませんでした。自分で書いて保存することはできます。
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary" selectable>
-            {ai.error.message}
+            {describeError(ai.error)}
           </ThemedText>
         </View>
       )}

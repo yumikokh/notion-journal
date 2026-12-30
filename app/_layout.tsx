@@ -1,6 +1,7 @@
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
@@ -9,7 +10,7 @@ import { useReminderSync } from '@/features/notifications/use-reminder-sync';
 import { useSetupState } from '@/features/notion/use-notion-connection';
 import { useOutboxSync } from '@/features/outbox/instance';
 import { PaletteProvider } from '@/features/settings/palette-context';
-import { persistOptions, queryClient } from '@/lib/query-client';
+import { persistOptions, queryClient, retryFailedQueries } from '@/lib/query-client';
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
@@ -47,5 +48,10 @@ function BackgroundWork() {
   useOutboxSync();
   useReminderSync();
   useNotificationTap();
+
+  const pathname = usePathname();
+  useEffect(() => {
+    void retryFailedQueries(queryClient);
+  }, [pathname]);
   return null;
 }

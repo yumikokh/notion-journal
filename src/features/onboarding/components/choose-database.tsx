@@ -22,6 +22,7 @@ import {
 import { useTheme } from '@/hooks/use-theme';
 
 import { StepHeader } from './step-header';
+import { describeError } from '@/features/notion/describe-error';
 
 type Step = 'choice' | 'template' | 'existing';
 
@@ -111,7 +112,7 @@ function TemplateStep({ onBack }: { onBack: () => void }) {
       />
       {create.error && (
         <ThemedText type="small" style={{ color: theme.danger }} selectable>
-          作れませんでした: {create.error.message}
+          作れませんでした: {describeError(create.error)}
         </ThemedText>
       )}
       {create.isPending ? (
@@ -157,7 +158,7 @@ function ExistingStep({ onBack }: { onBack: () => void }) {
       )}
       {sources.error && !sources.data && (
         <ThemedText type="small" style={{ color: theme.danger }} selectable>
-          Notionから読み込めませんでした: {sources.error.message}
+          Notionから読み込めませんでした: {describeError(sources.error)}
         </ThemedText>
       )}
     </View>
@@ -175,7 +176,7 @@ function ExistingForm({ sources }: { sources: DataSourceSummary[] }) {
       // The app takes over from here: having a journal ends onboarding.
       await save(mapping);
     } catch (error) {
-      Alert.alert('設定を保存できませんでした', error instanceof Error ? error.message : undefined);
+      Alert.alert('設定を保存できませんでした', describeError(error));
       setSaving(false);
     }
   };

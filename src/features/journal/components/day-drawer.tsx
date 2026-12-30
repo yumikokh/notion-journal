@@ -4,18 +4,16 @@ import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  KeyboardAvoidingView,
   Linking,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { MarkdownView } from '@/components/markdown-view';
+import { SheetKeyboardView } from '@/components/sheet-keyboard-view';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
@@ -23,6 +21,7 @@ import { buildDayCalendarContext } from '@/features/calendar/calendar-context';
 import { useDayEvents } from '@/features/calendar/use-day-events';
 import { isFeeling } from '@/features/journal/feelings';
 import { useDay, useDoneTasks } from '@/features/journal/use-day';
+import { describeError } from '@/features/notion/describe-error';
 import { useHabits, useNotionMapping } from '@/features/notion/use-notion-connection';
 import { outbox } from '@/features/outbox/instance';
 import { Composer } from '@/features/today/components/composer';
@@ -98,137 +97,133 @@ export function DayDrawerContent({ date, onClose }: { date: string; onClose: () 
   const pageId = entry.notionPageId;
   return (
     <ThemedView style={styles.flex}>
-      <SafeAreaView style={styles.flex} edges={['bottom']}>
-        <KeyboardAvoidingView
-          style={styles.flex}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <View style={[styles.topBar, { borderBottomColor: theme.backgroundElement }]}>
-            <View style={styles.titleRow}>
-              {entry.icon?.type === 'emoji' && (
-                <ThemedText style={styles.titleIcon}>{entry.icon.emoji}</ThemedText>
-              )}
-              <ThemedText style={styles.title} numberOfLines={1}>
-                {formatDayHeading(parseDateKey(date))}
-              </ThemedText>
-              {isFeeling(entry.feeling) && <FeelingChip feeling={entry.feeling} />}
-              {query.isFetching && (
-                <ActivityIndicator size="small" color={theme.textSecondary} />
-              )}
-            </View>
-            {!entry.coverUrl && !cover.uploading && (
-              <RoundButton icon={Camera} label="カバー写真を選ぶ" onPress={cover.pick} />
+      <SheetKeyboardView>
+        <View style={[styles.topBar, { borderBottomColor: theme.backgroundElement }]}>
+          <View style={styles.titleRow}>
+            {entry.icon?.type === 'emoji' && (
+              <ThemedText style={styles.titleIcon}>{entry.icon.emoji}</ThemedText>
             )}
-            <RoundButton icon={X} label="閉じる" onPress={onClose} />
+            <ThemedText style={styles.title} numberOfLines={1}>
+              {formatDayHeading(parseDateKey(date))}
+            </ThemedText>
+            {isFeeling(entry.feeling) && <FeelingChip feeling={entry.feeling} />}
+            {query.isFetching && (
+              <ActivityIndicator size="small" color={theme.textSecondary} />
+            )}
           </View>
+          {!entry.coverUrl && !cover.uploading && (
+            <RoundButton icon={Camera} label="カバー写真を選ぶ" onPress={cover.pick} />
+          )}
+          <RoundButton icon={X} label="閉じる" onPress={onClose} />
+        </View>
 
-          <ScrollView
-            contentContainerStyle={styles.content}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="interactive"
-            showsVerticalScrollIndicator={false}>
-            <DayCover entry={entry} picker={cover} />
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          showsVerticalScrollIndicator={false}>
+          <DayCover entry={entry} picker={cover} />
 
-            {query.error && !query.data && (
-              <ThemedText type="small" themeColor="textSecondary">
-                Notionから読み込めませんでした。
-              </ThemedText>
-            )}
+          {query.error && !query.data && (
+            <ThemedText type="small" themeColor="textSecondary">
+              Notionから読み込めませんでした。
+            </ThemedText>
+          )}
 
-            {mapping?.properties.diary && (
-              <DiaryCard
-                date={date}
-                value={entry.diary}
-                summarize={
-                  isSupabaseEnvConfigured()
-                    ? { ready: written !== '', busy: summarize.isPending, run: runSummary }
-                    : undefined
-                }
-              />
-            )}
-            {summarize.error && (
-              <ThemedText type="small" style={{ color: theme.danger }} selectable>
-                まとめられませんでした: {summarize.error.message}
-              </ThemedText>
-            )}
-
-            {habits.length > 0 && (
-              <HabitChecks
-                size={40}
-                habits={habits}
-                value={entry.habits}
-                onToggle={(key, checked) =>
-                  void outbox.patchDay(date, { habits: { [key]: checked } })
-                }
-              />
-            )}
-
-            {tasks.length > 0 && (
-              <View style={styles.section}>
-                <ThemedText type="smallBold" themeColor="textSecondary">
-                  やったこと
-                </ThemedText>
-                <DoneTaskList tasks={tasks} />
-              </View>
-            )}
-
-            {timeline.length > 0 && (
-              <View>
-                <ThemedText type="smallBold" themeColor="textSecondary">
-                  タイムライン
-                </ThemedText>
-                <Timeline items={timeline} />
-              </View>
-            )}
-
-            {rest.trim() !== '' && (
-              <View style={styles.section}>
-                <ThemedText type="smallBold" themeColor="textSecondary">
-                  本文
-                </ThemedText>
-                <MarkdownView>{rest}</MarkdownView>
-              </View>
-            )}
-
-            {!adding && (
-              <Pressable
-                onPress={() => setAdding(true)}
-                accessibilityRole="button"
-                style={({ pressed }) => [
-                  styles.add,
-                  { borderColor: theme.backgroundSelected, opacity: pressed ? 0.6 : 1 },
-                ]}>
-                <Plus size={16} color={theme.text} strokeWidth={2} />
-                <ThemedText type="small">この日に追記</ThemedText>
-              </Pressable>
-            )}
-            {pageId && (
-              <Pressable
-                onPress={() =>
-                  void Linking.openURL(`https://www.notion.so/${pageId.replace(/-/g, '')}`)
-                }
-                accessibilityRole="link"
-                hitSlop={8}
-                style={styles.open}>
-                <ThemedText type="small" themeColor="textSecondary">
-                  Notion で開く
-                </ThemedText>
-              </Pressable>
-            )}
-          </ScrollView>
-
-          {adding && (
-            <Composer
-              autoFocus
-              showFeelings={Boolean(mapping?.properties.feeling)}
-              placeholder="この日のことを書き足す"
-              onSubmit={(input) => {
-                post(input);
-                setAdding(false);
-              }}
+          {mapping?.properties.diary && (
+            <DiaryCard
+              date={date}
+              value={entry.diary}
+              summarize={
+                isSupabaseEnvConfigured()
+                  ? { ready: written !== '', busy: summarize.isPending, run: runSummary }
+                  : undefined
+              }
             />
           )}
-        </KeyboardAvoidingView>
-      </SafeAreaView>
+          {summarize.error && (
+            <ThemedText type="small" style={{ color: theme.danger }} selectable>
+              まとめられませんでした: {describeError(summarize.error)}
+            </ThemedText>
+          )}
+
+          {habits.length > 0 && (
+            <HabitChecks
+              size={40}
+              habits={habits}
+              value={entry.habits}
+              onToggle={(key, checked) =>
+                void outbox.patchDay(date, { habits: { [key]: checked } })
+              }
+            />
+          )}
+
+          {tasks.length > 0 && (
+            <View style={styles.section}>
+              <ThemedText type="smallBold" themeColor="textSecondary">
+                やったこと
+              </ThemedText>
+              <DoneTaskList tasks={tasks} />
+            </View>
+          )}
+
+          {timeline.length > 0 && (
+            <View>
+              <ThemedText type="smallBold" themeColor="textSecondary">
+                タイムライン
+              </ThemedText>
+              <Timeline items={timeline} />
+            </View>
+          )}
+
+          {rest.trim() !== '' && (
+            <View style={styles.section}>
+              <ThemedText type="smallBold" themeColor="textSecondary">
+                本文
+              </ThemedText>
+              <MarkdownView>{rest}</MarkdownView>
+            </View>
+          )}
+
+          {!adding && (
+            <Pressable
+              onPress={() => setAdding(true)}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.add,
+                { borderColor: theme.backgroundSelected, opacity: pressed ? 0.6 : 1 },
+              ]}>
+              <Plus size={16} color={theme.text} strokeWidth={2} />
+              <ThemedText type="small">この日に追記</ThemedText>
+            </Pressable>
+          )}
+          {pageId && (
+            <Pressable
+              onPress={() =>
+                void Linking.openURL(`https://www.notion.so/${pageId.replace(/-/g, '')}`)
+              }
+              accessibilityRole="link"
+              hitSlop={8}
+              style={styles.open}>
+              <ThemedText type="small" themeColor="textSecondary">
+                Notion で開く
+              </ThemedText>
+            </Pressable>
+          )}
+        </ScrollView>
+
+        {adding && (
+          <Composer
+            autoFocus
+            showFeelings={Boolean(mapping?.properties.feeling)}
+            placeholder="この日のことを書き足す"
+            onSubmit={(input) => {
+              post(input);
+              setAdding(false);
+            }}
+          />
+        )}
+      </SheetKeyboardView>
       {cover.modal}
     </ThemedView>
   );

@@ -16,6 +16,7 @@ import type { CropRect } from '../cover-crop';
 import { coverImageSource } from '../cover-image';
 import { useRemoveCover, useSetCover } from '../use-cover';
 import { CoverCropModal, type CropSource } from './cover-crop-modal';
+import { describeError } from '@/features/notion/describe-error';
 
 /** Pick, crop and upload the day's cover photo. */
 export function useCoverPicker(date: string) {
@@ -105,7 +106,7 @@ export function DayCover({ entry, picker }: DayCoverProps) {
     <>
       {error && (
         <ThemedText type="small" style={{ color: theme.danger }} selectable>
-          写真を保存できませんでした: {error.message}
+          写真を保存できませんでした: {describeError(error)}
         </ThemedText>
       )}
       {uri && (

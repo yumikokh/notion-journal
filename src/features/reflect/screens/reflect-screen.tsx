@@ -163,11 +163,13 @@ function WeekPage({ range, today, width, active }: WeekPageProps) {
   const insets = useSafeAreaInsets();
   const { reflection, pending, query } = useWeeklyReflection(range);
   const [editing, setEditing] = useState(false);
+  const scrollRef = useRef<ScrollView>(null);
   const isSaved = pending !== null || hasSavedReflection(reflection);
 
   return (
     <View style={{ width }}>
       <ScrollView
+        ref={scrollRef}
         showsVerticalScrollIndicator={false}
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
@@ -201,7 +203,11 @@ function WeekPage({ range, today, width, active }: WeekPageProps) {
             isCurrentWeek={relativeWeekLabel(range, today) === '今週'}
             active={active}
             cancellable={isSaved}
-            onDone={() => setEditing(false)}
+            onDone={() => {
+              setEditing(false);
+              // The result is shorter than the form, so stay at its top.
+              scrollRef.current?.scrollTo({ y: 0, animated: false });
+            }}
           />
         )}
 

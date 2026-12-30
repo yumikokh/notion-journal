@@ -553,6 +553,7 @@ export function CalendarScreen() {
                 <ThemedText>写真</ThemedText>
               </View>
               <Switch
+                style={styles.switch}
                 value={viewMode.showCover}
                 onValueChange={(v) => updateActiveMode((m) => ({ ...m, showCover: v }))}
                 trackColor={{ true: theme.accent }}
@@ -564,6 +565,7 @@ export function CalendarScreen() {
                 <ThemedText>日記テキスト</ThemedText>
               </View>
               <Switch
+                style={styles.switch}
                 value={viewMode.showDiary}
                 onValueChange={(v) => updateActiveMode((m) => ({ ...m, showDiary: v }))}
                 trackColor={{ true: theme.accent }}
@@ -574,6 +576,7 @@ export function CalendarScreen() {
                 <ThemedText>気分</ThemedText>
               </View>
               <Switch
+                style={styles.switch}
                 value={viewMode.showMark}
                 onValueChange={(v) => updateActiveMode((m) => ({ ...m, showMark: v }))}
                 trackColor={{ true: theme.accent }}
@@ -657,6 +660,10 @@ export function CalendarScreen() {
 }
 
 const styles = StyleSheet.create({
+  // React Native pins switches to the top of their row.
+  switch: {
+    alignSelf: 'center',
+  },
   root: {
     flex: 1,
   },

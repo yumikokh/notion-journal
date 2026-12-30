@@ -32,6 +32,18 @@ export const queryClient = new QueryClient({
   },
 });
 
+/**
+ * Give what couldn't be read another go. Screens in the tab bar stay mounted,
+ * so a read that failed without a connection would otherwise keep its error
+ * until the app is left and reopened.
+ */
+export function retryFailedQueries(client: QueryClient): Promise<void> {
+  return client.refetchQueries({
+    type: 'active',
+    predicate: (query) => query.state.status === 'error',
+  });
+}
+
 const asyncStoragePersister = createAsyncStoragePersister({
   storage: AsyncStorage,
   key: 'nikki-query-cache',

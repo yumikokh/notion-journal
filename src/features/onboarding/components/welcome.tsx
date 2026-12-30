@@ -13,6 +13,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { isNotionOAuthConfigured } from '@/lib/env';
 
 import { StepHeader } from './step-header';
+import { describeError } from '@/features/notion/describe-error';
 
 const PROMISES = [
   '短く、何度でも書ける',
@@ -54,7 +55,7 @@ export function Welcome() {
       <View style={styles.actions}>
         {connect.error && !(connect.error instanceof NotionOAuthCancelledError) && (
           <ThemedText type="small" style={{ color: theme.danger }} selectable>
-            接続できませんでした: {connect.error.message}
+            接続できませんでした: {describeError(connect.error)}
           </ThemedText>
         )}
         <PillButton

@@ -89,6 +89,7 @@ export function MappingEditor({ mapping, onChange }: MappingEditorProps) {
               <View key={column} style={styles.row}>
                 <ThemedText style={styles.flex}>{column}</ThemedText>
                 <Switch
+                  style={styles.switch}
                   value={daily.properties.habits.includes(column)}
                   disabled={!dailySource.data}
                   accessibilityLabel={column}
@@ -140,7 +141,7 @@ export function MappingEditor({ mapping, onChange }: MappingEditorProps) {
       {picking?.what === 'daily' && daily && (
         <ColumnSheet
           field={picking.field}
-          source={dailySource}
+          sourceId={daily.dataSourceId}
           onClose={() => setPicking(null)}
           onSelect={(column) =>
             change({ ...mapping, daily: withDailyField(daily, picking.field.key, column) })
@@ -150,7 +151,7 @@ export function MappingEditor({ mapping, onChange }: MappingEditorProps) {
       {picking?.what === 'reflection' && reflection && (
         <ColumnSheet
           field={picking.field}
-          source={reflectionSource}
+          sourceId={reflection.dataSourceId}
           onClose={() => setPicking(null)}
           onSelect={(column) =>
             change({
@@ -253,12 +254,14 @@ function SourceSheet({ section, currentId, onSelect, onClose }: SourceSheetProps
 
 type ColumnSheetProps = {
   field: FieldRow<string>;
-  source: ReturnType<typeof useDataSource>;
+  sourceId: string;
   onSelect: (column: DataSourceSummary['properties'][number] | null) => void;
   onClose: () => void;
 };
 
-function ColumnSheet({ field, source, onSelect, onClose }: ColumnSheetProps) {
+function ColumnSheet({ field, sourceId, onSelect, onClose }: ColumnSheetProps) {
+  // Subscribing here reads the columns again each time the sheet opens.
+  const source = useDataSource(sourceId);
   const columns = source.data ? columnsOfType(source.data, field.type) : [];
   const options: SheetOption[] = columns.map((column) => ({
     key: column.name,
@@ -283,6 +286,10 @@ function ColumnSheet({ field, source, onSelect, onClose }: ColumnSheetProps) {
 }
 
 const styles = StyleSheet.create({
+  // React Native pins switches to the top of their row.
+  switch: {
+    alignSelf: 'center',
+  },
   flex: {
     flex: 1,
   },

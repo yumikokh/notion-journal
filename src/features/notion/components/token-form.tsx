@@ -7,6 +7,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { useNotionConnection } from '../use-notion-connection';
+import { describeError } from '../describe-error';
 
 const INTEGRATIONS_URL = 'https://www.notion.so/profile/integrations';
 
@@ -48,7 +49,7 @@ export function TokenForm({ onConnected }: { onConnected?: () => void }) {
       />
       {connectToken.error && (
         <ThemedText type="small" style={{ color: theme.danger }} selectable>
-          接続できませんでした: {connectToken.error.message}
+          接続できませんでした: {describeError(connectToken.error)}
         </ThemedText>
       )}
       <PillButton

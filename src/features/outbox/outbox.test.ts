@@ -34,6 +34,7 @@ function device(disk: { saved: string | null } = { saved: null }) {
       delivered.push(operation);
     },
     classify: (error) => (error as Failure).kind,
+    describe: (error) => (error as Failure).message,
     schedule: (callback, ms) => {
       const timer = { callback, ms };
       timers.push(timer);

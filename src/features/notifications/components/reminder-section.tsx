@@ -57,6 +57,7 @@ export function ReminderSection() {
         <View style={styles.row}>
           <ThemedText style={styles.cardTitle}>毎日のリマインダー</ThemedText>
           <Switch
+            style={styles.switch}
             value={settings.dailyEnabled}
             onValueChange={(dailyEnabled) => update({ ...settings, dailyEnabled })}
           />
@@ -90,6 +91,7 @@ export function ReminderSection() {
                 </ThemedText>
               </View>
               <Switch
+                style={styles.switch}
                 value={settings.skipIfRecorded}
                 onValueChange={(skipIfRecorded) => update({ ...settings, skipIfRecorded })}
               />
@@ -104,6 +106,7 @@ export function ReminderSection() {
           <View style={styles.row}>
             <ThemedText style={styles.cardTitle}>ウィークリーふりかえり</ThemedText>
             <Switch
+              style={styles.switch}
               value={settings.weeklyEnabled}
               onValueChange={(weeklyEnabled) => update({ ...settings, weeklyEnabled })}
             />
@@ -254,6 +257,10 @@ function WeekdayPicker({
 }
 
 const styles = StyleSheet.create({
+  // React Native pins switches to the top of their row.
+  switch: {
+    alignSelf: 'center',
+  },
   section: {
     gap: Spacing.two,
   },

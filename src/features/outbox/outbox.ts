@@ -53,6 +53,8 @@ export type OutboxDeps = {
   storage: { load(): Promise<string | null>; save(value: string): Promise<void> };
   deliver(operation: Operation): Promise<void>;
   classify(error: unknown): FailureKind;
+  /** The same failure in words for the user. */
+  describe(error: unknown): string;
   /** Run `callback` after `ms`; returns a cancel function. */
   schedule(callback: () => void, ms: number): () => void;
   newId(): string;
@@ -190,7 +192,7 @@ export class Outbox {
         await this.save();
       } catch (error) {
         const kind = this.deps.classify(error);
-        const message = error instanceof Error ? error.message : String(error);
+        const message = this.deps.describe(error);
         this.setOperations(
           this.state.operations.map((op) =>
             op.id === next.id ? { ...sending, error: message, rejected: kind === 'rejected' } : op,

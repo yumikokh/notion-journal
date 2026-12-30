@@ -16,6 +16,7 @@ import {
 import { useSaveMapping } from '../use-notion-setup';
 import { MappingEditor } from './mapping-editor';
 import { TokenForm } from './token-form';
+import { describeError } from '../describe-error';
 
 /** Notion in Settings: the connection, and which columns the app uses. */
 export function NotionSection() {
@@ -85,7 +86,7 @@ function ConnectionCard() {
       {tokenOpen && <TokenForm onConnected={() => setTokenOpen(false)} />}
       {error && !(error instanceof NotionOAuthCancelledError) && (
         <ThemedText type="small" style={{ color: theme.danger }} selectable>
-          {error.message}
+          {describeError(error)}
         </ThemedText>
       )}
     </View>
