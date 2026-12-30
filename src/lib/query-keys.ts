@@ -1,0 +1,15 @@
+/** Every query key in one place, so writers and readers can't drift apart. */
+export const queryKeys = {
+  day: (date: string) => ['journal', 'day', date] as const,
+  month: (yearMonth: string) => ['journal', 'month', yearMonth] as const,
+  allMonths: ['journal', 'month'] as const,
+  range: ['journal', 'range'] as const,
+  /** `scope` is the day or week the tasks are asked about for. */
+  doneTasks: (scope: string, taskIds: string[]) => ['journal', 'tasks', scope, taskIds] as const,
+  bodies: (weekStart: string, pageIds: string[]) =>
+    ['journal', 'bodies', weekStart, pageIds] as const,
+  reflection: (weekStart: string) => ['reflection', 'week', weekStart] as const,
+  reflectionDates: ['reflection', 'dates'] as const,
+  dataSources: ['notion', 'data-sources'] as const,
+  sharedPages: ['notion', 'shared-pages'] as const,
+};

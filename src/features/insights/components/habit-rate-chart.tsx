@@ -21,10 +21,10 @@ export function HabitRateChart({ rates }: HabitRateChartProps) {
 
   return (
     <View style={styles.list}>
-      {rates.map((rate) => {
+      {rates.map((rate, index) => {
         const Icon = habitIcon(rate.key);
         const percent = Math.round(rate.rate * 100);
-        const chip = habitColor(rate.key, scheme);
+        const chip = habitColor(index, scheme);
         return (
           <View
             key={rate.key}
@@ -32,7 +32,9 @@ export function HabitRateChart({ rates }: HabitRateChartProps) {
             accessibilityLabel={`${rate.label} ${percent}% (${rate.checked}/${rate.total})`}>
             <View style={styles.label}>
               <Icon size={17} color={chip.text} />
-              <ThemedText style={styles.labelText}>{rate.label}</ThemedText>
+              <ThemedText style={styles.labelText} numberOfLines={1}>
+                {rate.label}
+              </ThemedText>
             </View>
             <View style={[styles.track, { backgroundColor: chip.background }]}>
               <View
@@ -68,6 +70,7 @@ const styles = StyleSheet.create({
     width: 104,
   },
   labelText: {
+    flexShrink: 1,
     fontSize: 15,
     fontWeight: '500',
   },

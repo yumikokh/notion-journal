@@ -3,14 +3,15 @@ import {
   Dumbbell,
   Globe,
   Image as ImageIcon,
+  Moon,
   Palette,
   Pencil,
   PenLine,
+  Sparkles,
   SquareCheck,
+  Sunrise,
   type LucideIcon,
 } from 'lucide-react-native';
-
-import { HABITS } from './draft';
 
 /**
  * Habit / display-toggle icons.
@@ -18,32 +19,25 @@ import { HABITS } from './draft';
  * Notion (web) renders its UI with Lucide icons; using the same library
  * keeps the calendar visually consistent with the source-of-truth tool.
  * Notion's API does not expose per-checkbox-property icons, so we map
- * known habit names to specific Lucide glyphs on the app side and fall
- * back to a generic check-box for unknown names.
+ * familiar habit names to specific Lucide glyphs on the app side and fall
+ * back to a generic check-box for the rest.
  */
 
-const KNOWN_HABIT_ICONS: Record<string, LucideIcon> = {
-  output: Pencil,
-  book: BookOpen,
-  design: Palette,
-  english: Globe,
-  exercise: Dumbbell,
-};
+const KNOWN_HABIT_ICONS: { pattern: RegExp; icon: LucideIcon }[] = [
+  { pattern: /output|アウトプット|書く|執筆/i, icon: Pencil },
+  { pattern: /book|read|読書|本/i, icon: BookOpen },
+  { pattern: /design|デザイン|絵|drawing/i, icon: Palette },
+  { pattern: /english|language|英語|語学/i, icon: Globe },
+  { pattern: /exercise|workout|gym|運動|筋トレ|散歩|ラン/i, icon: Dumbbell },
+  { pattern: /sleep|早寝|睡眠/i, icon: Moon },
+  { pattern: /早起き|朝活|morning/i, icon: Sunrise },
+  { pattern: /clean|掃除|片付け/i, icon: Sparkles },
+];
 
 const FALLBACK_HABIT_ICON: LucideIcon = SquareCheck;
 
 export function habitIcon(name: string): LucideIcon {
-  return KNOWN_HABIT_ICONS[name.toLowerCase()] ?? FALLBACK_HABIT_ICON;
-}
-
-/**
- * Display label for a habit key. Server month entries key habits by the
- * lowercase HabitKey; known keys get their HABITS label (e.g. "Output"),
- * unknown ones fall back to the raw key.
- */
-export function habitLabel(name: string): string {
-  const match = HABITS.find((h) => h.key === name.toLowerCase());
-  return match?.label ?? name;
+  return KNOWN_HABIT_ICONS.find(({ pattern }) => pattern.test(name))?.icon ?? FALLBACK_HABIT_ICON;
 }
 
 export const DIARY_TOGGLE_ICON: LucideIcon = PenLine;

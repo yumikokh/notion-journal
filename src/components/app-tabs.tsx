@@ -1,15 +1,16 @@
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
 
+import { useNotionMapping } from '@/features/notion/use-notion-connection';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
- * Bottom tab bar: 日記 / ふりかえり / 設定 — the system tab bar (genuine
- * Liquid Glass), centered as UIKit lays it out. Quick capture is not a
- * tab: the diary screen shows a floating pen that presents the きろく
- * bottom sheet.
+ * Bottom tab bar: 今日 / カレンダー / ふりかえり / 設定 — the system tab bar
+ * (genuine Liquid Glass), centered as UIKit lays it out. ふりかえり is only
+ * there for people who have a database for it.
  */
 export default function AppTabs() {
   const colors = useTheme();
+  const hasReflections = Boolean(useNotionMapping()?.reflection);
 
   return (
     <NativeTabs
@@ -27,11 +28,16 @@ export default function AppTabs() {
         selected: { color: colors.accent },
       }}>
       <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Icon sf="book.closed.fill" />
-        <NativeTabs.Trigger.Label>日記</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="square.and.pencil" />
+        <NativeTabs.Trigger.Label>今日</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
 
-      <NativeTabs.Trigger name="reflect">
+      <NativeTabs.Trigger name="calendar">
+        <NativeTabs.Trigger.Icon sf="calendar" />
+        <NativeTabs.Trigger.Label>カレンダー</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+
+      <NativeTabs.Trigger name="reflect" hidden={!hasReflections}>
         <NativeTabs.Trigger.Icon sf="bubble.left.and.bubble.right.fill" />
         <NativeTabs.Trigger.Label>ふりかえり</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>

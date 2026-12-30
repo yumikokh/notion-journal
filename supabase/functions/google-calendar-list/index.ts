@@ -1,7 +1,6 @@
 // Returns Google Calendar events in a time range. Refreshes the
-// access_token on every call using the stored refresh_token — the
-// personal-use app calls this rarely (weekly analysis only) so caching
-// the access_token isn't worth the storage round-trip.
+// access_token on every call using the caller's stored refresh_token; the
+// app calls this rarely enough that caching it isn't worth a round-trip.
 
 import { handleOptions, json } from '../_shared/cors.ts';
 import { resolveUserId } from '../_shared/auth.ts';
@@ -38,7 +37,7 @@ Deno.serve(async (req) => {
 
   try {
     const userId = await resolveUserId(req);
-    const row = await getStoredOAuth(userId);
+    const row = userId ? await getStoredOAuth(userId) : null;
     if (!row) return json({ error: 'Google Calendar is not connected' }, 401);
 
     const { accessToken } = await refreshAccessToken({

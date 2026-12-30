@@ -10,9 +10,10 @@ import { coverImageSource } from '@/features/journal/cover-image';
 import { habitIcon } from '@/features/journal/habit-icons';
 import { useMonthEntries } from '@/features/journal/use-month-entries';
 import { notionChipColor } from '@/features/notion/colors';
+import type { MonthEntry } from '@/features/notion/types';
 import { useTheme } from '@/hooks/use-theme';
 import { getJapaneseHoliday } from '@/lib/holidays';
-import type { MonthEntry } from '@/lib/supabase';
+
 
 /**
  * Fixed vertical metrics for one month section. The screen's FlatList
@@ -38,8 +39,6 @@ type MonthSectionProps = {
   mode: CalendarViewMode;
   todayKey: string;
   scheme: 'light' | 'dark';
-  /** False when Supabase env is missing — skips fetching entirely. */
-  enabled: boolean;
   onDayPress: (dateKey: string) => void;
 };
 
@@ -57,12 +56,11 @@ export const MonthSection = memo(function MonthSection({
   mode,
   todayKey,
   scheme,
-  enabled,
   onDayPress,
 }: MonthSectionProps) {
   const theme = useTheme();
   const yearMonth = `${year}-${String(month + 1).padStart(2, '0')}`;
-  const entries = useMonthEntries(yearMonth, { enabled });
+  const entries = useMonthEntries(yearMonth);
 
   const entryByDate = new Map<string, MonthEntry>();
   entries.data?.forEach((e) => entryByDate.set(e.date, e));
@@ -75,10 +73,10 @@ export const MonthSection = memo(function MonthSection({
         <ThemedText type="smallBold" themeColor="textSecondary">
           {year}年{month + 1}月
         </ThemedText>
-        {enabled && entries.isLoading && (
+        {entries.isLoading && (
           <ActivityIndicator size="small" color={theme.textSecondary} />
         )}
-        {enabled && entries.error && (
+        {entries.error && !entries.data && (
           <Pressable onPress={() => entries.refetch()} accessibilityLabel="再読み込み">
             <ThemedText type="small" style={{ color: theme.danger }}>
               読み込めませんでした（タップで再試行）

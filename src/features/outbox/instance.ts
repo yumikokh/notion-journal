@@ -1,0 +1,47 @@
+/** The app's outbox, wired to device storage and Notion. */
+
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { randomUUID } from 'expo-crypto';
+import { useEffect, useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
+
+import { rescheduleFromCache } from '@/features/notifications/reschedule-from-cache';
+import { queryClient } from '@/lib/query-client';
+
+import { classifyFailure, deliverOperation } from './deliver';
+import { Outbox, type OutboxState } from './outbox';
+
+const STORAGE_KEY = 'nikki.outbox';
+
+export const outbox = new Outbox({
+  storage: {
+    load: () => AsyncStorage.getItem(STORAGE_KEY),
+    save: (value) => AsyncStorage.setItem(STORAGE_KEY, value),
+  },
+  deliver: async (operation) => {
+    await deliverOperation(queryClient, operation);
+    // A day that just got its first entry no longer needs its reminder.
+    if (operation.kind !== 'reflection') void rescheduleFromCache(queryClient).catch(() => {});
+  },
+  classify: classifyFailure,
+  schedule: (callback, ms) => {
+    const timer = setTimeout(callback, ms);
+    return () => clearTimeout(timer);
+  },
+  newId: randomUUID,
+});
+
+export function useOutbox(): OutboxState {
+  return useSyncExternalStore(outbox.subscribe, outbox.getState);
+}
+
+/** Mount once at the app root: deliver leftovers on launch and on return. */
+export function useOutboxSync(): void {
+  useEffect(() => {
+    void outbox.flush();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void outbox.flush({ retryAll: true });
+    });
+    return () => sub.remove();
+  }, []);
+}

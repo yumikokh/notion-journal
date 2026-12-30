@@ -10,8 +10,9 @@
  * a renderer — see `insights.test.ts`.
  */
 
-import { FEELINGS, HABITS, type HabitKey } from '@/features/journal/draft';
-import { addDays, toDateKey } from '@/lib/date';
+import { FEELINGS } from '@/features/journal/feelings';
+import type { HabitDef } from '@/features/notion/mapping-config';
+import { addDays, parseDateKey, toDateKey } from '@/lib/date';
 
 /** Day-level slice of `MonthEntry` the aggregations actually need. */
 export type DayRecord = {
@@ -51,7 +52,7 @@ export type TrendPoint = {
 };
 
 export type HabitRate = {
-  key: HabitKey;
+  key: string;
   label: string;
   /** Days in the window with the habit checked. */
   checked: number;
@@ -60,12 +61,6 @@ export type HabitRate = {
   /** checked / total, clamped to [0, 1]; 0 when total is 0. */
   rate: number;
 };
-
-/** Parse a `YYYY-MM-DD` key as a local-midnight Date. */
-function parseDateKey(key: string): Date {
-  const [y, m, d] = key.split('-').map(Number);
-  return new Date(y, m - 1, d);
-}
 
 const WEEKDAY_LABELS = ['月', '火', '水', '木', '金', '土', '日'];
 
@@ -108,24 +103,14 @@ export function buildDailyTrend(
  * `total` is the elapsed-days denominator the caller has already worked out
  * for the window (e.g. day-of-week so far for the current week).
  */
-export function buildHabitRates(records: DayRecord[], total: number): HabitRate[] {
-  // Notion surfaces habit checkboxes keyed by their property name (e.g.
-  // "Output"), which is not lower-cased like our HabitKey. Normalize each
-  // record's keys once so the lookup is case-insensitive.
-  const normalized = records.map((rec) => {
-    const lower: Record<string, boolean> = {};
-    for (const [name, value] of Object.entries(rec.habits)) {
-      lower[name.toLowerCase()] = value;
-    }
-    return lower;
-  });
-
-  return HABITS.map(({ key, label }) => {
-    let checked = 0;
-    for (const habits of normalized) {
-      if (habits[key]) checked += 1;
-    }
+export function buildHabitRates(
+  records: DayRecord[],
+  habits: HabitDef[],
+  total: number,
+): HabitRate[] {
+  return habits.map(({ key, name }) => {
+    const checked = records.filter((record) => record.habits[key]).length;
     const rate = total > 0 ? Math.min(1, checked / total) : 0;
-    return { key, label, checked, total, rate };
+    return { key, label: name, checked, total, rate };
   });
 }

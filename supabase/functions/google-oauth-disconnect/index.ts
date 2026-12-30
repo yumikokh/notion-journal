@@ -1,4 +1,4 @@
-// Removes the stored Google refresh token and best-effort revokes it
+// Removes the caller's stored Google refresh token and best-effort revokes it
 // upstream. Always succeeds locally so the UI can reflect disconnect
 // even if Google's revoke endpoint is unreachable.
 
@@ -18,6 +18,7 @@ Deno.serve(async (req) => {
 
   try {
     const userId = await resolveUserId(req);
+    if (!userId) return json({ error: 'sign-in required' }, 401);
     const row = await getStoredOAuth(userId);
     if (row) await revokeRefreshToken(row.refresh_token);
     await deleteStoredOAuth(userId);

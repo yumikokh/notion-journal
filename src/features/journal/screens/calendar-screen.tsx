@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRootNavigationState, useRouter } from 'expo-router';
 import { BlurView } from 'expo-blur';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
-import { LayoutList, PenLine, RotateCw, SlidersHorizontal } from 'lucide-react-native';
+import { LayoutList, RotateCw, SlidersHorizontal } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -43,19 +43,16 @@ import {
   MonthSection,
   monthSectionHeight,
 } from '@/features/journal/components/month-section';
-import { FEELINGS, type Feeling } from '@/features/journal/draft';
 import {
   COVER_TOGGLE_ICON,
   DIARY_TOGGLE_ICON,
   habitIcon,
-  habitLabel,
 } from '@/features/journal/habit-icons';
-import { useMonthEntries } from '@/features/journal/use-month-entries';
-import { CaptureSheet } from '@/features/today/components/capture-sheet';
+import { useHabits } from '@/features/notion/use-notion-connection';
 import { useTheme } from '@/hooks/use-theme';
-import { toDateKey } from '@/lib/date';
-import { isSupabaseEnvConfigured } from '@/lib/env';
-import type { MonthEntry, NotionSelectColor } from '@/lib/supabase';
+import { useTodayKey } from '@/hooks/use-today-key';
+import { parseDateKey } from '@/lib/date';
+import { queryKeys } from '@/lib/query-keys';
 
 const WEEKDAY_LABELS = ['日', '月', '火', '水', '木', '金', '土'];
 /** Liquid glass needs iOS 26+; older systems get solid-color fallbacks. */
@@ -94,12 +91,13 @@ type MonthItem = {
 export function CalendarScreen() {
   const theme = useTheme();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const envOk = isSupabaseEnvConfigured();
   const queryClient = useQueryClient();
-  const today = useMemo(() => new Date(), []);
-  const todayKey = useMemo(() => toDateKey(today), [today]);
+  const todayKey = useTodayKey();
+  const habits = useHabits();
 
+  const thisMonth = todayKey.slice(0, 7);
   const months = useMemo<MonthItem[]>(() => {
+    const today = parseDateKey(`${thisMonth}-01`);
     const list: MonthItem[] = [];
     for (let offset = -MONTHS_BACK; offset <= MONTHS_FORWARD; offset++) {
       const d = new Date(today.getFullYear(), today.getMonth() + offset, 1);
@@ -111,7 +109,7 @@ export function CalendarScreen() {
       });
     }
     return list;
-  }, [today]);
+  }, [thisMonth]);
   const currentMonthIndex = MONTHS_BACK;
 
   // Cells are sized off the measured list width (screen minus our own
@@ -143,7 +141,6 @@ export function CalendarScreen() {
   const viewMode = activeViewMode(prefs);
 
   const [drawerDate, setDrawerDate] = useState<string | null>(null);
-  const [captureOpen, setCaptureOpen] = useState(false);
 
   const insets = useSafeAreaInsets();
 
@@ -152,34 +149,6 @@ export function CalendarScreen() {
   const visibleMonth = months[visibleIndex] ?? months[currentMonthIndex];
 
   const listRef = useRef<FlatList<MonthItem>>(null);
-
-  /**
-   * The current month's entries back the pieces that need a single sample
-   * of the user's data (feeling → Notion color map for the day drawer,
-   * habit names for the filter chips). The per-month grids fetch their own.
-   */
-  const currentYearMonth = months[currentMonthIndex].key;
-  const currentEntries = useMonthEntries(currentYearMonth, { enabled: envOk });
-
-  const feelingColorMap = useMemo(() => {
-    const m: Partial<Record<Feeling, NotionSelectColor | null>> = {};
-    currentEntries.data?.forEach((e: MonthEntry) => {
-      if (!e.feeling || !FEELINGS.includes(e.feeling as Feeling)) return;
-      const key = e.feeling as Feeling;
-      if (!(key in m)) m[key] = e.feelingColor;
-    });
-    return m;
-  }, [currentEntries.data]);
-
-  const habitNames = useMemo(() => {
-    const seen: string[] = [];
-    currentEntries.data?.forEach((e: MonthEntry) => {
-      for (const name of Object.keys(e.habits ?? {})) {
-        if (!seen.includes(name)) seen.push(name);
-      }
-    });
-    return seen;
-  }, [currentEntries.data]);
 
   const openDay = useCallback((dateKey: string) => {
     setDrawerDate(dateKey);
@@ -223,7 +192,7 @@ export function CalendarScreen() {
     });
   }, [currentMonthIndex]);
 
-  // Deep link from a tapped reminder notification: `/(tabs)?date=YYYY-MM-DD`.
+  // Deep link from a tapped reminder notification: `/calendar?date=YYYY-MM-DD`.
   // The URL is the external system here — when the param changes we mirror
   // it into local state (scroll position + drawer date) and then clear the
   // param so navigating back to the calendar tab doesn't re-trigger it.
@@ -285,7 +254,7 @@ export function CalendarScreen() {
     setRefreshing(true);
     try {
       // Refetch every mounted month at once (each section owns its query).
-      await queryClient.invalidateQueries({ queryKey: ['journal', 'month'] });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.allMonths });
     } finally {
       setRefreshing(false);
     }
@@ -336,11 +305,10 @@ export function CalendarScreen() {
         mode={viewMode}
         todayKey={todayKey}
         scheme={scheme}
-        enabled={envOk}
         onDayPress={openDay}
       />
     ),
-    [cellWidth, cellHeight, viewMode, todayKey, scheme, envOk, openDay],
+    [cellWidth, cellHeight, viewMode, todayKey, scheme, openDay],
   );
 
   return (
@@ -366,27 +334,15 @@ export function CalendarScreen() {
               ListHeaderComponent={
                 // Rest position for content below the floating glass chrome;
                 // scrolling slides months underneath it.
-                <View>
-                  <View style={{ height: FLOATING_CHROME_HEIGHT }} />
-                  {!envOk && (
-                    <ThemedText
-                      type="small"
-                      themeColor="textSecondary"
-                      style={styles.statusText}>
-                      Notion 未接続
-                    </ThemedText>
-                  )}
-                </View>
+                <View style={{ height: FLOATING_CHROME_HEIGHT }} />
               }
               refreshControl={
-                envOk ? (
-                  <RefreshControl
-                    refreshing={refreshing}
-                    onRefresh={onRefresh}
-                    progressViewOffset={FLOATING_CHROME_HEIGHT}
-                    tintColor={theme.textSecondary}
-                  />
-                ) : undefined
+                <RefreshControl
+                  refreshing={refreshing}
+                  onRefresh={onRefresh}
+                  progressViewOffset={FLOATING_CHROME_HEIGHT}
+                  tintColor={theme.textSecondary}
+                />
               }
             />
           )}
@@ -495,29 +451,7 @@ export function CalendarScreen() {
           </View>
         </View>
 
-        {/* Floating pen — the diary tab's quick-capture entry point. The
-            calendar snaps to today first so the sheet opens over the day
-            it is about to write to. */}
-        <Pressable
-          onPress={() => {
-            scrollToToday();
-            setCaptureOpen(true);
-          }}
-          accessibilityRole="button"
-          accessibilityLabel="きろくを書く"
-          style={({ pressed }) => [
-            styles.fab,
-            { bottom: insets.bottom + Spacing.two, opacity: pressed ? 0.85 : 1 },
-          ]}>
-          <GlassView
-            glassEffectStyle="regular"
-            isInteractive
-            style={[styles.fabGlass, !glassOk && { backgroundColor: theme.accent }]}>
-            <PenLine size={24} color={glassOk ? theme.accent : '#ffffff'} strokeWidth={2} />
-          </GlassView>
-        </Pressable>
       </SafeAreaView>
-
 
       {/* View-mode sheet: switching a mode applies immediately, so the
           calendar behind the sheet live-previews the change. */}
@@ -646,57 +580,60 @@ export function CalendarScreen() {
               />
             </View>
 
-            <View style={styles.settingRow}>
-              <View style={styles.settingLabel}>
-                <ThemedText>習慣</ThemedText>
-              </View>
-            </View>
-            <View style={styles.habitChipRow}>
-              <Pressable
-                onPress={() =>
-                  updateActiveMode((m) => ({ ...m, habits: m.habits === 'all' ? [] : 'all' }))
-                }
-                accessibilityRole="switch"
-                accessibilityState={{ checked: viewMode.habits === 'all' }}
-                style={[
-                  styles.chipToggle,
-                  {
-                    backgroundColor:
-                      viewMode.habits === 'all' ? theme.accentSoft : theme.backgroundElement,
-                  },
-                ]}>
-                <ThemedText
-                  type="small"
-                  style={{
-                    color: viewMode.habits === 'all' ? theme.accent : theme.textSecondary,
-                  }}>
-                  すべて
-                </ThemedText>
-              </Pressable>
-              {habitNames.map((name) => {
-                const on = viewMode.habits === 'all' || viewMode.habits.includes(name);
-                const Icon = habitIcon(name);
-                const label = habitLabel(name);
-                const chipColor = on ? theme.accent : theme.textSecondary;
-                return (
+            {habits.length > 0 && (
+              <>
+                <View style={styles.settingRow}>
+                  <View style={styles.settingLabel}>
+                    <ThemedText>習慣</ThemedText>
+                  </View>
+                </View>
+                <View style={styles.habitChipRow}>
                   <Pressable
-                    key={name}
+                    onPress={() =>
+                      updateActiveMode((m) => ({ ...m, habits: m.habits === 'all' ? [] : 'all' }))
+                    }
                     accessibilityRole="switch"
-                    accessibilityLabel={`${label} をカレンダーに表示`}
-                    accessibilityState={{ checked: on }}
-                    onPress={() => toggleHabitInMode(name)}
+                    accessibilityState={{ checked: viewMode.habits === 'all' }}
                     style={[
                       styles.chipToggle,
-                      { backgroundColor: on ? theme.accentSoft : theme.backgroundElement },
+                      {
+                        backgroundColor:
+                          viewMode.habits === 'all' ? theme.accentSoft : theme.backgroundElement,
+                      },
                     ]}>
-                    <Icon size={14} color={chipColor} strokeWidth={1.8} />
-                    <ThemedText type="small" style={{ color: chipColor }}>
-                      {label}
+                    <ThemedText
+                      type="small"
+                      style={{
+                        color: viewMode.habits === 'all' ? theme.accent : theme.textSecondary,
+                      }}>
+                      すべて
                     </ThemedText>
                   </Pressable>
-                );
-              })}
-            </View>
+                  {habits.map(({ key, name }) => {
+                    const on = viewMode.habits === 'all' || viewMode.habits.includes(key);
+                    const Icon = habitIcon(name);
+                    const chipColor = on ? theme.accent : theme.textSecondary;
+                    return (
+                      <Pressable
+                        key={key}
+                        accessibilityRole="switch"
+                        accessibilityLabel={`${name} をカレンダーに表示`}
+                        accessibilityState={{ checked: on }}
+                        onPress={() => toggleHabitInMode(key)}
+                        style={[
+                          styles.chipToggle,
+                          { backgroundColor: on ? theme.accentSoft : theme.backgroundElement },
+                        ]}>
+                        <Icon size={14} color={chipColor} strokeWidth={1.8} />
+                        <ThemedText type="small" style={{ color: chipColor }}>
+                          {name}
+                        </ThemedText>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </>
+            )}
 
             {prefs.modes.length > 1 && (
               <Pressable
@@ -714,12 +651,7 @@ export function CalendarScreen() {
         </KeyboardAvoidingView>
       </Modal>
 
-      <CaptureSheet
-        visible={captureOpen}
-        onClose={() => setCaptureOpen(false)}
-        feelingColors={feelingColorMap}
-      />
-      <DayDrawer date={drawerDate} onClose={closeDrawer} feelingColors={feelingColorMap} />
+      <DayDrawer date={drawerDate} onClose={closeDrawer} />
     </ThemedView>
   );
 }
@@ -775,17 +707,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: Spacing.two + 2,
-  },
-  fab: {
-    position: 'absolute',
-    right: Spacing.four,
-  },
-  fabGlass: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   statusText: {
     textAlign: 'center',

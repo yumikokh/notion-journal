@@ -39,21 +39,20 @@ const asyncStoragePersister = createAsyncStoragePersister({
 });
 
 /**
- * Persist journal reads so the Today and Calendar screens hydrate instantly
- * on cold start, then revalidate in the background. Weekly AI analysis is
- * excluded (see use-weekly-analysis.ts) — large payload, regeneratable, and
- * per DATA_MODEL.md it is in-memory only.
+ * Persist what the user reads — journal and reflections — so screens show
+ * up instantly (and without a connection) on cold start, then revalidate in
+ * the background. Failed or unfinished queries are never written out.
  */
 export function shouldPersistQuery(query: Query): boolean {
   const [root] = query.queryKey;
-  return root === 'journal';
+  return query.state.status === 'success' && (root === 'journal' || root === 'reflection');
 }
 
 export const persistOptions: Omit<PersistQueryClientOptions, 'queryClient'> = {
   persister: asyncStoragePersister,
   maxAge: ONE_DAY_MS * 7,
   // Bump when the cached shape changes incompatibly so old payloads are dropped.
-  buster: 'v1',
+  buster: 'v2',
   dehydrateOptions: {
     shouldDehydrateQuery: shouldPersistQuery,
   },

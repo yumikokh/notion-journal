@@ -11,7 +11,7 @@ import Svg, {
 } from 'react-native-svg';
 
 import { ThemedText } from '@/components/themed-text';
-import { FEELINGS } from '@/features/journal/draft';
+import { FEELINGS } from '@/features/journal/feelings';
 import { useTheme } from '@/hooks/use-theme';
 
 import { accentColor, scoreColor } from '../insights-colors';

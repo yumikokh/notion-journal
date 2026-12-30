@@ -1,222 +1,132 @@
 import { describe, expect, it } from '@jest/globals';
 
+import { journalFixture } from '@/testing/journal-fixture';
+
 import {
+  chunkText,
+  dayPatchToProperties,
   emptySnapshot,
-  feelingOnlyNotionUpdate,
-  habitsOnlyNotionUpdate,
-  notionPageToSnapshot,
-  snapshotToNotionUpdate,
+  extractCoverUrl,
+  pageToMonthEntry,
+  pageToSnapshot,
+  readTitle,
 } from './mapping';
 import type { NotionPage } from './types';
 
-describe('notionPageToSnapshot', () => {
-  it('returns an empty snapshot when page is null', () => {
-    const snap = notionPageToSnapshot(null, '', '2026-05-24');
-    expect(snap).toEqual(emptySnapshot('2026-05-24'));
-  });
+const { daily } = journalFixture();
+const DATE = '2026-05-24';
 
-  it('extracts properties from a Notion page', () => {
-    const page: NotionPage = {
-      id: 'page-1',
-      properties: {
-        Feeling: { type: 'select', select: { name: '(^^)' } },
-        Diary: { type: 'rich_text', rich_text: [{ plain_text: '朝ジョギングして気持ちよかった' }] },
-        Tracked: { type: 'rich_text', rich_text: [{ plain_text: '6h work' }] },
-        Output: { type: 'checkbox', checkbox: false },
-        Book: { type: 'checkbox', checkbox: false },
-        Design: { type: 'checkbox', checkbox: false },
-        English: { type: 'checkbox', checkbox: false },
-        Exercise: { type: 'checkbox', checkbox: true },
-      },
-    };
-    const snap = notionPageToSnapshot(page, 'つぶやき本文', '2026-05-24');
-    expect(snap.notionPageId).toBe('page-1');
-    expect(snap.feeling).toBe('(^^)');
-    expect(snap.diary).toBe('朝ジョギングして気持ちよかった');
-    expect(snap.tracked).toBe('6h work');
-    expect(snap.habits.exercise).toBe(true);
-    expect(snap.habits.book).toBe(false);
-    expect(snap.bodyMarkdown).toBe('つぶやき本文');
-  });
+const page: NotionPage = {
+  id: 'page-1',
+  icon: { type: 'emoji', emoji: '🌱' },
+  cover: { type: 'external', external: { url: 'https://example.com/a.jpg' } },
+  properties: {
+    Title: { type: 'title', title: [{ plain_text: '日曜' }] },
+    Date: { type: 'date', date: { start: `${DATE}T08:00:00+09:00` } },
+    Feeling: { type: 'select', select: { name: '(^^)', color: 'green' } },
+    Diary: { type: 'rich_text', rich_text: [{ plain_text: '朝' }, { plain_text: 'ジョギング' }] },
+    Output: { type: 'checkbox', checkbox: false },
+    Exercise: { type: 'checkbox', checkbox: true },
+    Tasks: { type: 'relation', relation: [{ id: 't1' }, { id: 't2' }] },
+  },
+};
 
-  it('joins multi-segment rich_text into one string', () => {
-    const page: NotionPage = {
-      id: 'p',
-      properties: {
-        Diary: {
-          type: 'rich_text',
-          rich_text: [{ plain_text: 'part1 ' }, { plain_text: 'part2' }],
-        },
-      },
-    };
-    const snap = notionPageToSnapshot(page, '', '2026-05-24');
-    expect(snap.diary).toBe('part1 part2');
-  });
-
-  it('ignores unknown feeling values', () => {
-    const page: NotionPage = {
-      id: 'p',
-      properties: {
-        Feeling: { type: 'select', select: { name: 'unknown-emoticon' } },
-      },
-    };
-    const snap = notionPageToSnapshot(page, '', '2026-05-24');
-    expect(snap.feeling).toBeNull();
-  });
-
-  it('handles a null select value', () => {
-    const page: NotionPage = {
-      id: 'p',
-      properties: {
-        Feeling: { type: 'select', select: null },
-      },
-    };
-    const snap = notionPageToSnapshot(page, '', '2026-05-24');
-    expect(snap.feeling).toBeNull();
-  });
-
-  it('extracts the feeling select color when present', () => {
-    const page: NotionPage = {
-      id: 'p',
-      properties: {
-        Feeling: { type: 'select', select: { name: '(^^)', color: 'green' } },
-      },
-    };
-    expect(notionPageToSnapshot(page, '', '2026-05-24').feelingColor).toBe('green');
-  });
-
-  it('discards color when the feeling name is unknown', () => {
-    const page: NotionPage = {
-      id: 'p',
-      properties: {
-        Feeling: { type: 'select', select: { name: 'invalid', color: 'red' } },
-      },
-    };
-    expect(notionPageToSnapshot(page, '', '2026-05-24').feelingColor).toBeNull();
-  });
-
-  it('extracts emoji / external / file page icons', () => {
-    const emoji: NotionPage = {
-      id: 'a',
-      properties: {},
+describe('pageToSnapshot', () => {
+  it('reads the mapped columns', () => {
+    expect(pageToSnapshot(page, '本文', DATE, daily)).toEqual({
+      notionPageId: 'page-1',
+      date: DATE,
+      feeling: '(^^)',
+      feelingColor: 'green',
       icon: { type: 'emoji', emoji: '🌱' },
-    };
-    expect(notionPageToSnapshot(emoji, '', '2026-05-24').icon).toEqual({
-      type: 'emoji',
-      emoji: '🌱',
+      diary: '朝ジョギング',
+      habits: { output: false, exercise: true },
+      taskIds: ['t1', 't2'],
+      bodyMarkdown: '本文',
+      coverUrl: 'https://example.com/a.jpg',
     });
-
-    const external: NotionPage = {
-      id: 'b',
-      properties: {},
-      icon: { type: 'external', external: { url: 'https://example.com/i.png' } },
-    };
-    expect(notionPageToSnapshot(external, '', '2026-05-24').icon).toEqual({
-      type: 'external',
-      url: 'https://example.com/i.png',
-    });
-
-    const file: NotionPage = {
-      id: 'c',
-      properties: {},
-      icon: { type: 'file', file: { url: 'https://notion-files/i.png' } },
-    };
-    expect(notionPageToSnapshot(file, '', '2026-05-24').icon).toEqual({
-      type: 'external',
-      url: 'https://notion-files/i.png',
-    });
-
-    const none: NotionPage = { id: 'd', properties: {} };
-    expect(notionPageToSnapshot(none, '', '2026-05-24').icon).toBeNull();
   });
 
-  it('extracts cover URL from external / file / file_upload variants', () => {
-    const ext: NotionPage = {
-      id: 'a',
-      properties: {},
-      cover: { type: 'external', external: { url: 'https://example.com/a.jpg' } },
+  it('is empty for columns that are not mapped or no longer exist', () => {
+    const nothing = {
+      ...daily,
+      properties: { date: 'Date', feeling: null, diary: 'Renamed', tasks: null, habits: ['Gone'] },
     };
-    expect(notionPageToSnapshot(ext, '', '2026-05-24').coverUrl).toBe('https://example.com/a.jpg');
+    expect(pageToSnapshot(page, '', DATE, nothing)).toMatchObject({
+      feeling: null,
+      feelingColor: null,
+      diary: '',
+      habits: {},
+      taskIds: [],
+    });
+  });
 
-    const file: NotionPage = {
-      id: 'b',
-      properties: {},
-      cover: { type: 'file', file: { url: 'https://notion-files/b.jpg' } },
-    };
-    expect(notionPageToSnapshot(file, '', '2026-05-24').coverUrl).toBe('https://notion-files/b.jpg');
-
-    const upload: NotionPage = {
-      id: 'c',
-      properties: {},
-      cover: { type: 'file_upload', file_upload: { id: 'fu-1', url: 'https://notion-files/c.jpg' } },
-    };
-    expect(notionPageToSnapshot(upload, '', '2026-05-24').coverUrl).toBe('https://notion-files/c.jpg');
-
-    const none: NotionPage = { id: 'd', properties: {} };
-    expect(notionPageToSnapshot(none, '', '2026-05-24').coverUrl).toBeNull();
+  it('ignores moods the app does not know, color included', () => {
+    const odd = { ...page, properties: { Feeling: { type: 'select', select: { name: '元気', color: 'red' } } } };
+    expect(pageToSnapshot(odd as NotionPage, '', DATE, daily)).toMatchObject({
+      feeling: null,
+      feelingColor: null,
+    });
   });
 });
 
-describe('snapshotToNotionUpdate', () => {
-  it('builds property payload matching the Notion API shape', () => {
-    const snap = emptySnapshot('2026-05-24');
-    snap.feeling = '(TT)';
-    snap.diary = 'hello';
-    snap.habits.exercise = true;
-    const update = snapshotToNotionUpdate(snap);
-    expect(update.properties.Feeling).toEqual({ select: { name: '(TT)' } });
-    expect(update.properties.Diary).toEqual({ rich_text: [{ text: { content: 'hello' } }] });
-    expect(update.properties.Exercise).toEqual({ checkbox: true });
+describe('pageToMonthEntry', () => {
+  it('drops the time of day from the date', () => {
+    expect(pageToMonthEntry(page, daily)?.date).toBe(DATE);
   });
 
-  it('clears feeling with `select: null` when not chosen', () => {
-    const update = snapshotToNotionUpdate(emptySnapshot('2026-05-24'));
-    expect(update.properties.Feeling).toEqual({ select: null });
-  });
-
-  it('omits Tracked because it is Toggl-managed (read-only)', () => {
-    const snap = emptySnapshot('2026-05-24');
-    snap.tracked = '6h work';
-    const update = snapshotToNotionUpdate(snap);
-    expect(update.properties.Tracked).toBeUndefined();
-  });
-
-  it('omits properties the DB no longer has (Plus/Minus/Highlight/Next/Sleep)', () => {
-    const update = snapshotToNotionUpdate(emptySnapshot('2026-05-24'));
-    expect(update.properties.Plus).toBeUndefined();
-    expect(update.properties.Minus).toBeUndefined();
-    expect(update.properties.Highlight).toBeUndefined();
-    expect(update.properties.Next).toBeUndefined();
-    expect(update.properties.Sleep).toBeUndefined();
-  });
-
-  it('emits empty rich_text for a blank diary rather than dropping it', () => {
-    const update = snapshotToNotionUpdate(emptySnapshot('2026-05-24'));
-    expect(update.properties.Diary).toEqual({ rich_text: [] });
+  it('is null without a date', () => {
+    expect(pageToMonthEntry({ id: 'x', properties: {} }, daily)).toBeNull();
   });
 });
 
-describe('feelingOnlyNotionUpdate / habitsOnlyNotionUpdate', () => {
-  it('builds a payload containing only the feeling', () => {
-    const { properties } = feelingOnlyNotionUpdate('(^^)');
-    expect(properties).toEqual({ Feeling: { select: { name: '(^^)' } } });
-  });
+it('finds covers however they were attached', () => {
+  expect(extractCoverUrl({ type: 'file', file: { url: 'https://f' } })).toBe('https://f');
+  expect(extractCoverUrl({ type: 'file_upload', file_upload: { id: 'u' } })).toBeNull();
+  expect(extractCoverUrl(null)).toBeNull();
+});
 
-  it('clears the feeling with select: null', () => {
-    const { properties } = feelingOnlyNotionUpdate(null);
-    expect(properties).toEqual({ Feeling: { select: null } });
-  });
+it('reads the title whatever its column is called', () => {
+  expect(readTitle(page)).toBe('日曜');
+});
 
-  it('builds a payload containing only the five habit checkboxes', () => {
-    const { properties } = habitsOnlyNotionUpdate({
-      output: true,
-      book: false,
-      design: true,
-      english: false,
-      exercise: false,
+it('starts an unwritten day empty', () => {
+  expect(emptySnapshot(DATE)).toMatchObject({ notionPageId: null, date: DATE, habits: {} });
+});
+
+describe('dayPatchToProperties', () => {
+  it('writes only the fields in the patch', () => {
+    expect(dayPatchToProperties({ feeling: '(TT)', habits: { exercise: false } }, daily)).toEqual({
+      Feeling: { select: { name: '(TT)' } },
+      Exercise: { checkbox: false },
     });
-    expect(Object.keys(properties)).toHaveLength(5);
-    expect(properties.Output).toEqual({ checkbox: true });
-    expect(properties.Book).toEqual({ checkbox: false });
+  });
+
+  it('can clear a mood and a diary', () => {
+    expect(dayPatchToProperties({ feeling: null, diary: '' }, daily)).toEqual({
+      Feeling: { select: null },
+      Diary: { rich_text: [] },
+    });
+  });
+
+  it('leaves out fields the user has no column for', () => {
+    const bare = {
+      ...daily,
+      properties: { date: 'Date', feeling: null, diary: null, tasks: null, habits: [] },
+    };
+    const patch = { feeling: '(^^)' as const, diary: 'x', habits: { output: true } };
+    expect(dayPatchToProperties(patch, bare)).toEqual({});
+  });
+});
+
+describe('chunkText', () => {
+  it('stays within the limit of a Notion text item', () => {
+    const chunks = chunkText('あ'.repeat(4500));
+    expect(chunks.map((c) => c.length)).toEqual([2000, 2000, 500]);
+  });
+
+  it('does not cut an emoji in half', () => {
+    const text = `${'a'.repeat(1999)}😀b`;
+    expect(chunkText(text)).toEqual(['a'.repeat(1999), '😀b']);
   });
 });

@@ -1,24 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { invokeNotionJournalRange } from '@/lib/supabase';
-
-type UseJournalRangeOptions = {
-  /** Skip the query (e.g. when Supabase env isn't configured yet). */
-  enabled?: boolean;
-};
+import { fetchEarliestDate } from '@/features/notion/journal-api';
+import { withDaily } from '@/features/notion/session';
+import { queryKeys } from '@/lib/query-keys';
 
 /**
- * The earliest Daily entry date — the real lower bound for week/month
- * pickers. The value only ever moves when history is backfilled, so it is
- * cached long and persisted; callers fall back to a fixed window while it
- * loads (or when the Edge Function isn't deployed).
+ * The earliest entry date — the real lower bound for the week and month
+ * pickers. It only moves when history is backfilled, so it is cached long;
+ * callers fall back to a fixed window while it loads.
  */
-export function useJournalRange(options: UseJournalRangeOptions = {}) {
+export function useJournalRange() {
   return useQuery<string | null>({
-    queryKey: ['journal', 'range'],
-    queryFn: async () => (await invokeNotionJournalRange()).earliest,
+    queryKey: queryKeys.range,
+    queryFn: () => withDaily(fetchEarliestDate),
     staleTime: 24 * 60 * 60 * 1000,
-    retry: 1,
-    enabled: options.enabled ?? true,
   });
 }

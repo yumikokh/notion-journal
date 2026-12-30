@@ -1,0 +1,94 @@
+import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
+
+import { fetchDay } from '@/features/notion/journal-api';
+import { emptySnapshot, pageToSnapshot } from '@/features/notion/mapping';
+import { withDaily } from '@/features/notion/session';
+import { fetchDoneTasks, type DayTask } from '@/features/notion/tasks-api';
+import type { TodayEntrySnapshot } from '@/features/notion/types';
+import { useNotionMapping } from '@/features/notion/use-notion-connection';
+import { applyDayPatch } from '@/features/outbox/deliver';
+import { useOutbox } from '@/features/outbox/instance';
+import type { DayOperation, Operation, PostOperation } from '@/features/outbox/outbox';
+import { bodyHasPost, parseBody, type Post } from '@/features/today/post';
+import { queryKeys } from '@/lib/query-keys';
+
+/** A post as the timeline shows it. */
+export type DayPost = Post & {
+  id: string;
+  /** Set while the post is only on this device. */
+  pending: PostOperation | null;
+};
+
+export type DayView = {
+  entry: TodayEntrySnapshot;
+  posts: DayPost[];
+  /** Page content that isn't a post, as markdown. */
+  rest: string;
+};
+
+/**
+ * Lay what is still in the outbox over what Notion last told us. The cached
+ * entry itself is never touched by pending writes, so there is nothing to
+ * roll back when a delivery fails.
+ */
+export function mergeDay(
+  date: string,
+  server: TodayEntrySnapshot | undefined,
+  operations: Operation[],
+): DayView {
+  const base = server ?? emptySnapshot(date);
+  const entry = operations
+    .filter((op): op is DayOperation => op.kind === 'day' && op.date === date)
+    .reduce((day, op) => applyDayPatch(day, op.patch), base);
+
+  const { posts, rest } = parseBody(base.bodyMarkdown);
+  const waiting = operations.filter(
+    (op): op is PostOperation =>
+      op.kind === 'post' &&
+      op.date === date &&
+      // Once a delivery has started, a refetch may already include the post.
+      !(op.attempts > 0 && bodyHasPost(base.bodyMarkdown, op.post)),
+  );
+  return {
+    entry,
+    posts: [
+      ...posts.map((post, index) => ({ ...post, id: `saved-${index}`, pending: null })),
+      ...waiting.map((op) => ({ ...op.post, id: op.id, pending: op })),
+    ],
+    rest,
+  };
+}
+
+/** Everything the app knows about one day, including unsent writes. */
+export function useDay(date: string) {
+  const query = useQuery({
+    queryKey: queryKeys.day(date),
+    queryFn: () =>
+      withDaily(async (client, daily) => {
+        const day = await fetchDay(client, daily, date);
+        return day ? pageToSnapshot(day.page, day.bodyMarkdown, date, daily) : emptySnapshot(date);
+      }),
+  });
+  const { operations } = useOutbox();
+  const day = useMemo(
+    () => mergeDay(date, query.data, operations),
+    [date, query.data, operations],
+  );
+  return { ...day, query };
+}
+
+/**
+ * The finished ones among the tasks linked to a day (or a week); empty when
+ * no tasks relation is mapped.
+ */
+export function useDoneTasks(scope: string, taskIds: string[], enabled = true): DayTask[] {
+  const mapping = useNotionMapping();
+  const dataSourceId = mapping?.daily?.tasksDataSourceId ?? null;
+  const query = useQuery({
+    queryKey: queryKeys.doneTasks(scope, taskIds),
+    queryFn: () => withDaily((client) => fetchDoneTasks(client, dataSourceId ?? '', taskIds)),
+    enabled: enabled && dataSourceId !== null && taskIds.length > 0,
+  });
+  return query.data ?? [];
+}

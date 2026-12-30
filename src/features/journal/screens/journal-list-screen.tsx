@@ -24,7 +24,6 @@ import { WheelSheet } from '@/components/wheel-sheet';
 import { Radius, Spacing } from '@/constants/theme';
 import { coverImageSource } from '@/features/journal/cover-image';
 import { DayDrawer } from '@/features/journal/components/day-drawer';
-import { FEELINGS, type Feeling } from '@/features/journal/draft';
 import {
   buildMonthDayItems,
   buildMonthOptions,
@@ -35,10 +34,9 @@ import {
 import { useJournalRange } from '@/features/journal/use-journal-range';
 import { useMonthEntries } from '@/features/journal/use-month-entries';
 import { notionChipColor } from '@/features/notion/colors';
+import type { MonthEntry } from '@/features/notion/types';
 import { useTheme } from '@/hooks/use-theme';
-import { toDateKey } from '@/lib/date';
-import { isSupabaseEnvConfigured } from '@/lib/env';
-import type { MonthEntry, NotionSelectColor } from '@/lib/supabase';
+import { useTodayKey } from '@/hooks/use-today-key';
 
 const WEEKDAY_LABELS = ['日', '月', '火', '水', '木', '金', '土'];
 /** Liquid glass needs iOS 26+; older systems get solid-color fallbacks. */
@@ -55,16 +53,11 @@ const MAX_MONTHS_BACK = 24;
  */
 export function JournalListScreen() {
   const theme = useTheme();
-  const envOk = isSupabaseEnvConfigured();
-
-  const currentYearMonth = useMemo(() => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  }, []);
+  const currentYearMonth = useTodayKey().slice(0, 7);
 
   // Resolve the range before mounting the pager — its page indices must not
   // shift underneath the FlatList once rendered.
-  const journalRange = useJournalRange({ enabled: envOk });
+  const journalRange = useJournalRange();
   /** Oldest → newest so page order matches the timeline. */
   const months = useMemo(() => {
     const back = journalRange.data
@@ -85,9 +78,11 @@ export function JournalListScreen() {
     );
   }
 
-  // Keyed by the range start so a late change (e.g. backfilled history)
-  // remounts the pager instead of shifting indices under it.
-  return <JournalListPager key={months[0]} months={months} />;
+  // Keyed by both ends so a late change (backfilled history, a new month
+  // starting) remounts the pager instead of shifting indices under it.
+  return (
+    <JournalListPager key={`${months[0]}/${months[months.length - 1]}`} months={months} />
+  );
 }
 
 /** The swipeable pager over a fixed, already-resolved list of months. */
@@ -95,14 +90,12 @@ function JournalListPager({ months }: { months: string[] }) {
   const theme = useTheme();
   const router = useRouter();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const envOk = isSupabaseEnvConfigured();
 
   const [pageIndex, setPageIndex] = useState(months.length - 1);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pageWidth, setPageWidth] = useState(0);
   const pagerRef = useRef<FlatList<string>>(null);
   const yearMonth = months[pageIndex];
-
 
   const goTo = useCallback(
     (index: number, animated: boolean) => {
@@ -160,19 +153,6 @@ function JournalListPager({ months }: { months: string[] }) {
     [pageWidth, months.length],
   );
 
-  // The visible month's entries back the DayDrawer's feeling → color map.
-  // The page component queries the same key, so this costs no extra fetch.
-  const entries = useMonthEntries(yearMonth, { enabled: envOk });
-  const feelingColorMap = useMemo(() => {
-    const map: Partial<Record<Feeling, NotionSelectColor | null>> = {};
-    entries.data?.forEach((entry) => {
-      if (!entry.feeling || !FEELINGS.includes(entry.feeling as Feeling)) return;
-      const key = entry.feeling as Feeling;
-      if (!(key in map)) map[key] = entry.feelingColor;
-    });
-    return map;
-  }, [entries.data]);
-
   const [drawerDate, setDrawerDate] = useState<string | null>(null);
   const openDay = useCallback((dateKey: string) => setDrawerDate(dateKey), []);
   const closeDrawer = useCallback(() => setDrawerDate(null), []);
@@ -182,12 +162,11 @@ function JournalListPager({ months }: { months: string[] }) {
       <MonthPage
         yearMonth={item}
         width={pageWidth}
-        envOk={envOk}
         scheme={scheme}
         onDayPress={openDay}
       />
     ),
-    [pageWidth, envOk, scheme, openDay],
+    [pageWidth, scheme, openDay],
   );
 
   return (
@@ -204,7 +183,7 @@ function JournalListPager({ months }: { months: string[] }) {
           <Pressable
             // Deep links can land here with an empty stack — fall back to the
             // calendar tab instead of an unhandled GO_BACK.
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/calendar'))}
             accessibilityRole="button"
             accessibilityLabel="戻る"
             hitSlop={8}
@@ -280,7 +259,7 @@ function JournalListPager({ months }: { months: string[] }) {
         </View>
       </WheelSheet>
 
-        <DayDrawer date={drawerDate} onClose={closeDrawer} feelingColors={feelingColorMap} />
+        <DayDrawer date={drawerDate} onClose={closeDrawer} />
       </SafeAreaView>
     </ThemedView>
   );
@@ -289,7 +268,6 @@ function JournalListPager({ months }: { months: string[] }) {
 type MonthPageProps = {
   yearMonth: string;
   width: number;
-  envOk: boolean;
   scheme: 'light' | 'dark';
   onDayPress: (dateKey: string) => void;
 };
@@ -299,18 +277,18 @@ type MonthPageProps = {
  * cards for days with journal content, slim tappable rows for days not
  * written yet (so past days can be filled in from here).
  */
-function MonthPage({ yearMonth, width, envOk, scheme, onDayPress }: MonthPageProps) {
+function MonthPage({ yearMonth, width, scheme, onDayPress }: MonthPageProps) {
   const theme = useTheme();
-  const entries = useMonthEntries(yearMonth, { enabled: envOk });
-  const todayKey = useMemo(() => toDateKey(new Date()), []);
+  const entries = useMonthEntries(yearMonth);
+  const todayKey = useTodayKey();
   // Keep the list empty until data arrives so the loading spinner shows
   // instead of a flash of all-unwritten rows.
   const dayItems = useMemo(
     () =>
-      !envOk || entries.isLoading
+      entries.isLoading
         ? []
         : buildMonthDayItems(yearMonth, entries.data ?? [], todayKey),
-    [envOk, entries.isLoading, yearMonth, entries.data, todayKey],
+    [entries.isLoading, yearMonth, entries.data, todayKey],
   );
 
   const renderItem = useCallback(
@@ -336,27 +314,21 @@ function MonthPage({ yearMonth, width, envOk, scheme, onDayPress }: MonthPagePro
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.listContent}
         refreshControl={
-          envOk ? (
-            <RefreshControl
-              refreshing={entries.isRefetching}
-              onRefresh={() => {
-                entries.refetch();
-              }}
-              tintColor={theme.textSecondary}
-            />
-          ) : undefined
+          <RefreshControl
+            refreshing={entries.isRefetching}
+            onRefresh={() => {
+              entries.refetch();
+            }}
+            tintColor={theme.textSecondary}
+          />
         }
         ListEmptyComponent={
-          entries.isLoading && envOk ? (
+          entries.isLoading ? (
             <ActivityIndicator
               size="small"
               color={theme.textSecondary}
               style={styles.emptySpinner}
             />
-          ) : !envOk ? (
-            <ThemedText type="small" themeColor="textSecondary" style={styles.emptyText}>
-              Notion 未接続
-            </ThemedText>
           ) : (
             <ThemedText type="small" themeColor="textSecondary" style={styles.emptyText}>
               この月の日記はまだありません。

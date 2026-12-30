@@ -10,7 +10,7 @@
  * deliberately desaturated so chips don't fight the surrounding UI.
  */
 
-import type { NotionSelectColor } from '@/lib/supabase';
+import type { NotionSelectColor } from './types';
 
 type ChipColor = { background: string; text: string };
 

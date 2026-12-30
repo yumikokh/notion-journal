@@ -1,6 +1,8 @@
 import type { QueryClient } from '@tanstack/react-query';
 
-import type { MonthEntry } from '@/lib/supabase';
+import { loadNotionMapping } from '@/features/notion/mapping-config';
+import type { MonthEntry } from '@/features/notion/types';
+import { queryKeys } from '@/lib/query-keys';
 
 import { loadReminderSettings } from './reminder-prefs';
 import { rescheduleReminders, type RescheduleResult } from './scheduler';
@@ -10,7 +12,7 @@ import { rescheduleReminders, type RescheduleResult } from './scheduler';
  * TanStack Query cache for the months touched by the scheduling horizon.
  *
  * We deliberately read from the cache only (no network) so reminder
- * rescheduling — which can run on app foregrounding, save-success, or a
+ * rescheduling — which can run on app foregrounding, a delivered write, or a
  * settings toggle — never blocks on a Notion round-trip. Months the user
  * hasn't visited simply contribute an empty set; the worst case is a
  * spurious reminder on an already-recorded day, which the next sync after
@@ -30,7 +32,7 @@ export function collectRecordedDatesFromCache(
   }
   const recorded = new Set<string>();
   for (const ym of months) {
-    const data = qc.getQueryData<MonthEntry[]>(['journal', 'month', ym]);
+    const data = qc.getQueryData<MonthEntry[]>(queryKeys.month(ym));
     if (!data) continue;
     for (const e of data) recorded.add(e.date);
   }
@@ -47,7 +49,12 @@ export async function rescheduleFromCache(
   qc: QueryClient,
   now: Date = new Date(),
 ): Promise<RescheduleResult> {
-  const settings = await loadReminderSettings();
+  const [settings, mapping] = await Promise.all([loadReminderSettings(), loadNotionMapping()]);
   const recordedDates = collectRecordedDatesFromCache(qc, now, HORIZON_DAYS);
-  return rescheduleReminders({ settings, recordedDates, now });
+  return rescheduleReminders({
+    // No reflections, nothing to be reminded of.
+    settings: { ...settings, weeklyEnabled: settings.weeklyEnabled && mapping.reflection !== null },
+    recordedDates,
+    now,
+  });
 }

@@ -1,129 +1,82 @@
 # Supabase Edge Functions
 
-このディレクトリは Notion + Claude へのアクセスを担うサーバー側コード。
-すべての関数は TypeScript / Deno で書かれ、Supabase でホストされる。
-**Notion トークンと Claude APIキーは Supabase secrets にだけ存在し、端末に出ない**。
+アプリに入れられない鍵（Claude の API キー、OAuth の client secret）が要る処理だけを置く。
+**Notion の読み書きはアプリが直接行い、ここには誰の Notion トークンもジャーナルも保存しない。**
+
+Supabase を設定しなくても、Notion のトークンを貼り付ければアプリは使える（AI・Notion ログイン・Google カレンダーが出ないだけ）。
 
 ## 関数
 
 | 関数 | 入力 | 出力 | 役割 |
 |---|---|---|---|
-| `notion-today-get` | `{ date: "YYYY-MM-DD" }` | `{ page, bodyMarkdown }` | 2026/Daily DB から指定日のページ + 本文を取得 |
-| `notion-today-save` | `{ notionPageId, date, properties, bodyMarkdown }` | `{ notionPageId }` | ページ作成 or 更新 + 本文置換 |
-| `notion-month-get` | `{ yearMonth: "YYYY-MM" }` | `{ entries }` | カレンダー表示用の月次サマリー取得 |
-| `notion-cover-upload` | `{ notionPageId, base64, mime, filename }` | `{ ok }` | ページカバー画像のアップロード |
-| `ai-structure` | `{ bodyText, systemPrompt? }` | `{ diary }` | Claude で本文を日記ハイライトに要約 |
-| `ai-weekly-analyze` | `{ weekStart, weekEnd }` (どちらも YYYY-MM-DD、weekEnd は含む) | `{ analysis, source }` | 指定週の Daily を集約して週次AI分析（summary / patterns / kpt / nextFocus）|
-| `google-oauth-exchange` | `{ code, codeVerifier, redirectUri }` | `{ ok, scope }` | PKCE 認可コードを refresh_token に交換し `public.google_oauth` に保存 |
-| `google-oauth-status` | なし | `{ connected, scope?, connectedAt? }` | 接続状態を返す |
-| `google-oauth-disconnect` | なし | `{ ok }` | refresh_token を削除 + Google に revoke (best-effort) |
-| `google-calendar-list` | `{ timeMin, timeMax, calendarId? }` (ISO 8601) | `{ events: { start, end, summary, description?, calendarId }[] }` | 指定範囲の予定を取得（refresh_token から access_token を都度更新） |
-| `google-oauth-redirect` | (GET, ブラウザから) | HTML (302 相当) | Google が HTTPS のみ許可する OAuth redirect を受け、`notion-journal://google-oauth?...` にブリッジするだけ |
-| `notion-oauth-exchange` | `{ code, redirectUri }` | `{ ok, workspaceName }` | Notion OAuth の認可コードを access_token に交換し `public.notion_connections` に保存（要サインイン） |
-| `notion-oauth-status` | なし | `{ connected, authType?, workspaceName?, connectedAt? }` | Notion 接続状態を返す（レガシー `NOTION_TOKEN` は `authType: 'env'`） |
-| `notion-oauth-disconnect` | なし | `{ ok }` | ユーザーの Notion 接続を削除 |
-| `notion-oauth-redirect` | (GET, ブラウザから) | HTML (302 相当) | Notion の OAuth redirect を `notion-journal://notion-oauth?...` にブリッジするだけ |
-| `notion-token-set` | `{ token }` | `{ ok, workspaceName }` | Internal Integration トークンを検証（`/v1/users/me`）して保存 |
-| `notion-datasource-list` | なし | `{ dataSources: { id, title }[] }` | 接続トークンが見える data source を一覧（マッピング設定画面用） |
-| `notion-datasource-get` | `{ dataSourceId }` | `{ id, title, properties: { name, type }[] }` | data source のスキーマを取得（プロパティ選択用） |
+| `notion-oauth-exchange` | `{ code, redirectUri }` または `{ refreshToken }` | `{ accessToken, refreshToken, workspaceName }` | Notion ログインの最後の1回だけ client secret を使う。結果は保存せず返す |
+| `notion-oauth-redirect` | (GET, ブラウザから) | HTML | Notion からの戻り先を `notion-journal://notion-oauth?...` に渡す |
+| `ai-structure` | `{ bodyText, systemPrompt? }` | `{ diary }` | 1日の投稿を日記にまとめる（任意機能） |
+| `ai-weekly-draft` | `{ weekStart, weekEnd, entries, calendarContext? }` | `{ summary, good, problem, tryNext, nextGoal }` | 週のふりかえりの下書き（任意機能）。材料はアプリが送る |
+| `google-oauth-exchange` | `{ code, codeVerifier, redirectUri }` | `{ ok, scope }` | refresh token を `google_connections` に保存（要サインイン） |
+| `google-oauth-status` / `google-oauth-disconnect` | なし | 接続状態 / `{ ok }` | 本人の接続だけを扱う（要サインイン） |
+| `google-calendar-list` | `{ timeMin, timeMax, calendarId? }` | `{ events }` | 期間の予定（要サインイン） |
+| `google-oauth-redirect` | (GET, ブラウザから) | HTML | Google からの戻り先を `notion-journal://google-oauth?...` に渡す |
 
-## 初回セットアップ
+「要サインイン」の関数は匿名サインインのユーザーごとにデータを分ける。
+AI の2つは、**広く配る前に利用制限をつけること。**
+
+## セットアップ
 
 ```bash
-# 1. CLI 導入（未導入なら）
-brew install supabase/tap/supabase
-
-# 2. Supabase にログイン
 supabase login
-
-# 3. このディレクトリで `supabase init`（config.toml 生成）
-supabase init
-
-# 4. Web ダッシュボードで作ったプロジェクトに紐付け
 supabase link --project-ref <your-project-ref>
 
-# 5. シークレットを設定
 supabase secrets set ANTHROPIC_API_KEY=sk-ant-xxx
-supabase secrets set GOOGLE_OAUTH_CLIENT_ID=xxxxxxxx.apps.googleusercontent.com
-supabase secrets set GOOGLE_OAUTH_CLIENT_SECRET=xxx
-# Notion OAuth（Public Integration）用
-supabase secrets set NOTION_OAUTH_CLIENT_ID=xxx
-supabase secrets set NOTION_OAUTH_CLIENT_SECRET=xxx
-# レガシー単一ユーザー用フォールバック（開発環境のみ・任意）
-supabase secrets set NOTION_TOKEN=secret_xxx
-supabase secrets set NOTION_DB_ID=9d854c37-a54c-835f-b449-876db44cf666
+supabase secrets set GOOGLE_OAUTH_CLIENT_ID=xxx.apps.googleusercontent.com GOOGLE_OAUTH_CLIENT_SECRET=xxx
+supabase secrets set NOTION_OAUTH_CLIENT_ID=xxx NOTION_OAUTH_CLIENT_SECRET=xxx
 
-# 6. デプロイ
-supabase functions deploy notion-today-get
-supabase functions deploy notion-today-save
-supabase functions deploy notion-month-get
-supabase functions deploy notion-cover-upload
-supabase functions deploy ai-structure
-supabase functions deploy ai-weekly-analyze
-supabase functions deploy google-oauth-exchange
-supabase functions deploy google-oauth-status
-supabase functions deploy google-oauth-disconnect
-supabase functions deploy google-calendar-list
-supabase functions deploy google-oauth-redirect
-supabase functions deploy notion-oauth-exchange
-supabase functions deploy notion-oauth-status
-supabase functions deploy notion-oauth-disconnect
-supabase functions deploy notion-oauth-redirect
-supabase functions deploy notion-token-set
-supabase functions deploy notion-datasource-list
-supabase functions deploy notion-datasource-get
-
-# DB migration (google_oauth / notion_connections / google_connections テーブル) を反映
 supabase db push
+supabase functions deploy
 ```
 
-## マルチユーザー化のセットアップ
+- **匿名サインイン**（Google カレンダーに必要）: ダッシュボード → Authentication → Sign In / Up → Anonymous Sign-ins を ON
+- **Notion ログイン**: [Notion integrations](https://www.notion.so/my-integrations) で public integration を作り、Redirect URI に
+  `https://<project>.supabase.co/functions/v1/notion-oauth-redirect` を登録。Client ID はアプリ側の
+  `EXPO_PUBLIC_NOTION_OAUTH_CLIENT_ID` にも入れる
 
-per-user 接続（`notion_connections` / `google_connections`）を使うための追加設定:
+## 旧構成からの移行（配る前に必須）
 
-1. **Notion integration 設定**: [Notion integrations](https://www.notion.so/my-integrations) で Public Integration にし、Redirect URI に
-   `https://<project>.supabase.co/functions/v1/notion-oauth-redirect` を登録する。
-   Client ID / Secret を `NOTION_OAUTH_CLIENT_ID` / `NOTION_OAUTH_CLIENT_SECRET` として secrets に設定。
-2. **匿名サインインを有効化**: Supabase ダッシュボード → Authentication → Sign In / Up で
-   **Anonymous Sign-ins** を ON にする。アプリは匿名ユーザーとしてサインインし、その
-   user_id に接続情報が紐づく。
-3. **migration の適用**: `supabase db push` で `notion_connections` / `google_connections` を作成。
+以前の `notion-*` 関数は、今のアプリでは使わない。
+コードを消しても**デプロイ済みの関数と secret は残る**ので、手で消す。
 
-レガシー動作: ユーザーの接続行が無い場合は `NOTION_TOKEN` secret（と `google_oauth` 単一行）に
-フォールバックするので、既存の単一ユーザー開発環境はそのまま動く。
+```bash
+supabase functions delete notion-today-get
+supabase functions delete notion-today-save
+supabase functions delete notion-today-append
+supabase functions delete notion-month-get
+supabase functions delete notion-journal-range
+supabase functions delete notion-cover-upload
+supabase functions delete notion-cover-remove
+supabase functions delete notion-weekly-get
+supabase functions delete notion-weekly-list
+supabase functions delete notion-weekly-save
+supabase functions delete notion-debug
+supabase functions delete notion-datasource-list
+supabase functions delete notion-datasource-get
+supabase functions delete notion-token-set
+supabase functions delete notion-oauth-status
+supabase functions delete notion-oauth-disconnect
+supabase functions delete ai-weekly-analyze
+supabase secrets unset NOTION_TOKEN NOTION_DB_ID
+```
+
+まだデプロイしていないものは「見つからない」と出るだけなので、そのまま進めてよい（`supabase functions list` で確認できる）。
+そのあと `supabase db push` と `supabase functions deploy`。Google カレンダーは一度つなぎ直しになる。
 
 ## ローカルでのテスト
 
 ```bash
-# 全関数をローカル起動（Docker 必要）
-supabase functions serve --env-file ./supabase/.env.local
+supabase functions serve --env-file ./supabase/.env.local   # ANTHROPIC_API_KEY=... だけでよい
 
-# 別ターミナルで叩く
-curl -i -X POST http://127.0.0.1:54321/functions/v1/notion-today-get \
-  -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+curl -i -X POST http://127.0.0.1:54321/functions/v1/ai-weekly-draft \
   -H "Content-Type: application/json" \
-  -d '{"date":"2026-05-24"}'
-
-# 週次AI分析（weekEnd は含む。日曜終わりの週なら 2026-05-18 〜 2026-05-24）
-curl -i -X POST http://127.0.0.1:54321/functions/v1/ai-weekly-analyze \
-  -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"weekStart":"2026-05-18","weekEnd":"2026-05-24"}'
+  -d '{"weekStart":"2026-05-18","weekEnd":"2026-05-24","entries":[{"date":"2026-05-18","feeling":"(^^)","habits":[],"diary":"よく歩いた","body":""}]}'
 ```
 
-ローカル用の `supabase/.env.local`（gitignore 推奨）:
-```
-NOTION_TOKEN=secret_xxx
-NOTION_DB_ID=9d854c37-a54c-835f-b449-876db44cf666
-ANTHROPIC_API_KEY=sk-ant-xxx
-```
-
-## アプリ側の env
-
-アプリは Supabase に接続するための **URL + anon key** が必要。
-プロジェクトルートの `.env.local`（gitignore 済み）に:
-```
-EXPO_PUBLIC_SUPABASE_URL=https://<your-project-ref>.supabase.co
-EXPO_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOi...
-```
-anon key は Supabase が「公開してよい」鍵として設計されているもの ── 端末バンドルに入っても問題ない。
+リクエストの検証とプロンプトの組み立ては `ai-weekly-draft/draft.ts` にあり、`npm test` で確かめられる。

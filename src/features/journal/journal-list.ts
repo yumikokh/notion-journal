@@ -1,4 +1,4 @@
-import type { MonthEntry } from '@/lib/supabase';
+import type { MonthEntry } from '@/features/notion/types';
 
 export type JournalDayItem = {
   /** YYYY-MM-DD */

@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { CalendarEvent } from '@/lib/supabase';
 
-import { buildDayCalendarContext } from './calendar-context';
+import { buildDayCalendarContext, buildWeekCalendarContext } from './calendar-context';
 
 const ev = (over: Partial<CalendarEvent>): CalendarEvent => ({
   start: '2026-06-05T00:00:00Z',
@@ -54,5 +54,22 @@ describe('buildDayCalendarContext', () => {
     const out = buildDayCalendarContext([ev({ summary: 'x', description: long })]);
     expect(out).toContain('— ' + 'あ'.repeat(120));
     expect(out).not.toContain('あ'.repeat(121));
+  });
+});
+
+describe('buildWeekCalendarContext', () => {
+  it('groups events under the day they fall on', () => {
+    const out = buildWeekCalendarContext([
+      ev({ start: '2026-06-07', end: '2026-06-08', summary: '休み' }),
+      ev({ start: '2026-06-05T05:00:00Z', end: '2026-06-05T06:00:00Z', summary: '午後' }),
+      ev({ start: '2026-06-05T04:00:00Z', end: '2026-06-05T05:00:00Z', summary: '昼' }),
+    ]);
+    expect(out).toBe(
+      '## 2026-06-05\n- 13:00–14:00 昼\n- 14:00–15:00 午後\n\n## 2026-06-07\n- 終日 休み',
+    );
+  });
+
+  it('is empty without events', () => {
+    expect(buildWeekCalendarContext([])).toBe('');
   });
 });

@@ -1,7 +1,6 @@
 // Service-role access to the project's own PostgREST endpoint, used by
 // Edge Functions to read/write connection tables that RLS hides from
-// anon/authenticated. Extracted from google.ts so Notion connections can
-// share the same plumbing.
+// anon/authenticated.
 
 export function readSupabaseAdminEnv(): { url: string; serviceRoleKey: string } {
   const url = Deno.env.get('SUPABASE_URL');
@@ -20,10 +19,4 @@ export function adminHeaders(extra: Record<string, string> = {}): Record<string,
     'Content-Type': 'application/json',
     ...extra,
   };
-}
-
-export class StoreError extends Error {
-  constructor(table: string, op: string, status: number, detail: string) {
-    super(`${table} ${op} failed (${status}): ${detail}`);
-  }
 }

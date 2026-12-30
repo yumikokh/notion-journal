@@ -16,44 +16,12 @@ import {
   saveCustomPrompt,
 } from '@/features/settings/prompt-storage';
 import { useTheme } from '@/hooks/use-theme';
+import { isGoogleConfigured, isSupabaseEnvConfigured } from '@/lib/env';
 
 export function SettingsScreen() {
   const theme = useTheme();
   const router = useRouter();
   const { palette } = usePalette();
-  const [prompt, setPrompt] = useState('');
-  const [loaded, setLoaded] = useState<string>(''); // last persisted value
-
-  useEffect(() => {
-    loadCustomPrompt().then((p) => {
-      const text = p ?? '';
-      setPrompt(text);
-      setLoaded(text);
-    });
-  }, []);
-
-  const dirty = prompt !== loaded;
-
-  const handleSave = async () => {
-    await saveCustomPrompt(prompt);
-    setLoaded(prompt);
-    Alert.alert('保存しました', 'AI整理ボタン押下時にこのプロンプトが使われます。');
-  };
-
-  const handleReset = async () => {
-    Alert.alert('デフォルトに戻す', 'カスタムプロンプトを削除してデフォルトに戻しますか？', [
-      { text: 'キャンセル', style: 'cancel' },
-      {
-        text: '削除',
-        style: 'destructive',
-        onPress: async () => {
-          await clearCustomPrompt();
-          setPrompt('');
-          setLoaded('');
-        },
-      },
-    ]);
-  };
 
   return (
     <ScreenContainer>
@@ -92,59 +60,100 @@ export function SettingsScreen() {
 
         <NotionSection />
 
-        <GoogleSection />
+        {isGoogleConfigured() && <GoogleSection />}
 
-        <View style={styles.section}>
-          <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionLabel}>
-            AI 整理プロンプト
-          </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            空欄なら組み込みのデフォルトを使用します。AI 出力テキストはそのまま
-            Diary フィールドに反映されます。
-          </ThemedText>
-
-          <TextInput
-            multiline
-            textAlignVertical="top"
-            value={prompt}
-            onChangeText={setPrompt}
-            placeholder="例: あなたは日記の編集者です。本文からその日のハイライトを短い日記にまとめます…"
-            placeholderTextColor={theme.textSecondary}
-            style={[
-              styles.input,
-              { color: theme.text, backgroundColor: theme.backgroundElement },
-            ]}
-          />
-
-          <View style={styles.row}>
-            <Pressable
-              onPress={handleSave}
-              disabled={!dirty}
-              accessibilityRole="button"
-              style={[
-                styles.button,
-                {
-                  backgroundColor: dirty ? theme.backgroundSelected : theme.backgroundElement,
-                  opacity: dirty ? 1 : 0.5,
-                  flex: 1,
-                },
-              ]}>
-              <ThemedText type="smallBold" themeColor={dirty ? 'text' : 'textSecondary'}>
-                保存
-              </ThemedText>
-            </Pressable>
-            <Pressable
-              onPress={handleReset}
-              accessibilityRole="button"
-              style={[styles.button, { backgroundColor: theme.backgroundElement }]}>
-              <ThemedText type="smallBold" themeColor="textSecondary">
-                デフォルトに戻す
-              </ThemedText>
-            </Pressable>
-          </View>
-        </View>
+        {isSupabaseEnvConfigured() && <SummaryPromptSection />}
       </ScrollView>
     </ScreenContainer>
+  );
+}
+
+/** How the day should be summarized, for people who want their own wording. */
+function SummaryPromptSection() {
+  const theme = useTheme();
+  const [prompt, setPrompt] = useState('');
+  const [loaded, setLoaded] = useState<string>(''); // last persisted value
+
+  useEffect(() => {
+    loadCustomPrompt().then((p) => {
+      const text = p ?? '';
+      setPrompt(text);
+      setLoaded(text);
+    });
+  }, []);
+
+  const dirty = prompt !== loaded;
+
+  const handleSave = async () => {
+    await saveCustomPrompt(prompt);
+    setLoaded(prompt);
+    Alert.alert('保存しました', '次に1日をまとめるときから、この指示を使います。');
+  };
+
+  const handleReset = async () => {
+    Alert.alert('デフォルトに戻す', 'カスタムプロンプトを削除してデフォルトに戻しますか？', [
+      { text: 'キャンセル', style: 'cancel' },
+      {
+        text: '削除',
+        style: 'destructive',
+        onPress: async () => {
+          await clearCustomPrompt();
+          setPrompt('');
+          setLoaded('');
+        },
+      },
+    ]);
+  };
+
+  return (
+    <View style={styles.section}>
+      <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionLabel}>
+        1日のまとめ方
+      </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        カレンダーの日の画面で「まとめる」を押したときの、AIへの指示です。空欄なら標準の指示を使います。
+      </ThemedText>
+
+      <TextInput
+        multiline
+        textAlignVertical="top"
+        value={prompt}
+        onChangeText={setPrompt}
+        placeholder="例: あなたは日記の編集者です。本文からその日のハイライトを短い日記にまとめます…"
+        placeholderTextColor={theme.textSecondary}
+        style={[
+          styles.input,
+          { color: theme.text, backgroundColor: theme.backgroundElement },
+        ]}
+      />
+
+      <View style={styles.row}>
+        <Pressable
+          onPress={handleSave}
+          disabled={!dirty}
+          accessibilityRole="button"
+          style={[
+            styles.button,
+            {
+              backgroundColor: dirty ? theme.backgroundSelected : theme.backgroundElement,
+              opacity: dirty ? 1 : 0.5,
+              flex: 1,
+            },
+          ]}>
+          <ThemedText type="smallBold" themeColor={dirty ? 'text' : 'textSecondary'}>
+            保存
+          </ThemedText>
+        </Pressable>
+        <Pressable
+          onPress={handleReset}
+          accessibilityRole="button"
+          style={[styles.button, { backgroundColor: theme.backgroundElement }]}>
+          <ThemedText type="smallBold" themeColor="textSecondary">
+            デフォルトに戻す
+          </ThemedText>
+        </Pressable>
+      </View>
+    </View>
   );
 }
 

@@ -47,9 +47,14 @@ export function getNotionOAuthClientId(): string {
   return id;
 }
 
-/** Whether Notion OAuth is set up on this build; false means UI should offer token entry only. */
+/** Whether this build can sign in with Notion; otherwise only token entry is offered. */
 export function isNotionOAuthConfigured(): boolean {
-  return Boolean(process.env.EXPO_PUBLIC_NOTION_OAUTH_CLIENT_ID);
+  return Boolean(process.env.EXPO_PUBLIC_NOTION_OAUTH_CLIENT_ID) && isSupabaseEnvConfigured();
+}
+
+/** Whether this build can connect Google Calendar at all. */
+export function isGoogleConfigured(): boolean {
+  return Boolean(process.env.EXPO_PUBLIC_GOOGLE_OAUTH_CLIENT_ID) && isSupabaseEnvConfigured();
 }
 
 /** Edge Function URL that bounces Notion's redirect back to the app's custom scheme. */

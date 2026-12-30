@@ -1,3 +1,4 @@
+import { toDateKey } from '@/lib/date';
 import type { CalendarEvent } from '@/lib/supabase';
 
 const ALL_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -42,4 +43,17 @@ export function buildDayCalendarContext(events: CalendarEvent[]): string {
     return `- ${time} ${title}${desc}`;
   });
   return rows.join('\n');
+}
+
+/** The same list for a whole week, grouped under one heading per day. */
+export function buildWeekCalendarContext(events: CalendarEvent[]): string {
+  const byDate = new Map<string, CalendarEvent[]>();
+  for (const event of events) {
+    const date = ALL_DAY_RE.test(event.start) ? event.start : toDateKey(new Date(event.start));
+    byDate.set(date, [...(byDate.get(date) ?? []), event]);
+  }
+  return [...byDate.keys()]
+    .sort()
+    .map((date) => `## ${date}\n${buildDayCalendarContext(byDate.get(date) ?? [])}`)
+    .join('\n\n');
 }

@@ -1,7 +1,6 @@
 // Exchange a Google OAuth 2.0 authorization code (PKCE) for tokens and
-// persist the refresh_token per user (`public.google_connections`, or
-// the legacy `public.google_oauth` singleton when no user is known).
-// The access_token is discarded — `google-calendar-list` refreshes on
+// persist the refresh_token for the calling user in
+// `public.google_connections`. The access_token is discarded — `google-calendar-list` refreshes on
 // demand.
 
 import { handleOptions, json } from '../_shared/cors.ts';
@@ -40,6 +39,7 @@ Deno.serve(async (req) => {
 
   try {
     const userId = await resolveUserId(req);
+    if (!userId) return json({ error: 'sign-in required' }, 401);
     const tokens = await exchangeAuthorizationCode({
       env,
       code: body.code,

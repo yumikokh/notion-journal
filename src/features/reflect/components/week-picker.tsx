@@ -45,7 +45,7 @@ export function WeekPicker({ weeks, index, today, onSelect }: Props) {
   const theme = useTheme();
   const [pickerOpen, setPickerOpen] = useState(false);
 
-  const reflectedWeeks = useReflectedWeeks().data;
+  const reflectedWeeks = useReflectedWeeks();
 
   const groups = useMemo(() => groupWeeksByMonth(weeks), [weeks]);
   const years = useMemo(() => [...new Set(groups.map((g) => g.year))], [groups]);

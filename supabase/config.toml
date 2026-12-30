@@ -409,50 +409,26 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 
 
 # --- Edge Functions ---
-# JWT 検証を無効化（ユーザー認証なしの個人ツールのため）。
-# 公開 publishable key (sb_publishable_*) 経由でアクセスできるようにする。
-
-[functions.notion-today-get]
-verify_jwt = false
-
-[functions.notion-today-save]
-verify_jwt = false
-
-[functions.notion-today-append]
-verify_jwt = false
-
-[functions.notion-journal-range]
-verify_jwt = false
-
-[functions.notion-weekly-list]
-verify_jwt = false
+# JWT 検証はゲートウェイではなく関数側で行う（OAuth の redirect はブラウザから直接来るため、
+# また公開 publishable key は JWT ではないため）。ユーザーの識別が要る関数は
+# `_shared/auth.ts` の resolveUserId で確認する。
 
 [functions.ai-structure]
 verify_jwt = false
 
-[functions.notion-debug]
+[functions.ai-weekly-draft]
 verify_jwt = false
 
-[functions.notion-month-get]
+[functions.notion-oauth-exchange]
 verify_jwt = false
 
-
-[functions.notion-cover-upload]
-verify_jwt = false
-
-[functions.notion-cover-remove]
-verify_jwt = false
-
-[functions.ai-weekly-analyze]
-verify_jwt = false
-
-[functions.notion-weekly-get]
-verify_jwt = false
-
-[functions.notion-weekly-save]
+[functions.notion-oauth-redirect]
 verify_jwt = false
 
 [functions.google-oauth-exchange]
+verify_jwt = false
+
+[functions.google-oauth-redirect]
 verify_jwt = false
 
 [functions.google-oauth-status]
@@ -462,28 +438,4 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.google-calendar-list]
-verify_jwt = false
-
-[functions.google-oauth-redirect]
-verify_jwt = false
-
-[functions.notion-oauth-exchange]
-verify_jwt = false
-
-[functions.notion-oauth-status]
-verify_jwt = false
-
-[functions.notion-oauth-disconnect]
-verify_jwt = false
-
-[functions.notion-oauth-redirect]
-verify_jwt = false
-
-[functions.notion-token-set]
-verify_jwt = false
-
-[functions.notion-datasource-list]
-verify_jwt = false
-
-[functions.notion-datasource-get]
 verify_jwt = false

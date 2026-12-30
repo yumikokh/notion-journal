@@ -35,7 +35,7 @@ export function GoogleSection() {
   const handleDisconnect = () => {
     Alert.alert(
       'Google カレンダーを切断',
-      '保存された認証情報を削除します。再接続するまで週次AI分析に予定を取り込めなくなります。',
+      '保存された認証情報を削除します。つなぎ直すまで、タイムラインとふりかえりに予定が出なくなります。',
       [
         { text: 'キャンセル', style: 'cancel' },
         {
@@ -95,11 +95,11 @@ export function GoogleSection() {
         </View>
 
         <ThemedText type="small" themeColor="textSecondary">
-          週次AI分析の入力に、その週の予定を取り込みます。読み取り専用 (calendar.readonly) でアクセスし、トークンは Supabase 側で管理します。
+          その日の予定をタイムラインに並べ、ふりかえりの材料にします。予定は読むだけです。Googleの接続情報は、このアプリのサーバーに保存します。
         </ThemedText>
 
         {actionError && (
-          <ThemedText type="small" style={{ color: '#E5484D' }}>
+          <ThemedText type="small" style={{ color: theme.danger }}>
             {actionError}
           </ThemedText>
         )}

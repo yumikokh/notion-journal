@@ -1,273 +1,200 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { beforeEach, describe, expect, it } from '@jest/globals';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+
+import { journalFixture } from '@/testing/journal-fixture';
 
 import {
   EMPTY_MAPPING,
-  dailyPropertyNames,
+  clearNotionMapping,
+  habitsOf,
   loadNotionMapping,
+  parseMapping,
+  peekNotionMapping,
+  rankDataSources,
   resetNotionMappingCache,
   saveNotionMapping,
+  subscribeNotionMapping,
   suggestDailyMapping,
+  suggestMapping,
   suggestReflectionMapping,
-  toServerConfig,
   type DataSourceSummary,
-  type NotionMapping,
 } from './mapping-config';
-import { PROPERTY_NAMES } from './types';
+import { listDataSources } from './workspace-api';
 
 const STORAGE_KEY = 'notion-journal.notion_mapping';
-
-const SAMPLE_MAPPING: NotionMapping = {
-  daily: {
-    dataSourceId: 'ds-daily',
-    dataSourceName: 'My Daily',
-    properties: {
-      date: '日付',
-      feeling: 'Mood',
-      diary: 'Journal',
-      tracked: 'Time',
-      habits: { output: 'Write', exercise: 'Run' },
-    },
-  },
-  reflection: {
-    dataSourceId: 'ds-reflection',
-    dataSourceName: 'My Reflection',
-    properties: {
-      name: 'Title',
-      date: 'When',
-      type: 'Kind',
-      good: 'Keep',
-      problem: 'Problem',
-      tryNext: 'Try',
-      nextGoal: 'Next',
-    },
-    weeklyType: 'WeeklyReview',
-  },
-};
+const { daily, reflection } = journalFixture();
+const mapping = { daily, reflection };
 
 beforeEach(async () => {
   resetNotionMappingCache();
   await AsyncStorage.clear();
 });
 
-describe('loadNotionMapping / saveNotionMapping', () => {
-  it('returns the empty mapping when nothing is stored', async () => {
+const source = (
+  properties: DataSourceSummary['properties'],
+  title = 'Daily',
+): DataSourceSummary => ({ id: `ds-${title}`, title, properties });
+
+describe('storage', () => {
+  it('survives a restart', async () => {
+    await saveNotionMapping(mapping);
+    resetNotionMappingCache();
+    expect(await loadNotionMapping()).toEqual(mapping);
+  });
+
+  it('is "not set up" when nothing readable is stored', async () => {
     expect(await loadNotionMapping()).toEqual(EMPTY_MAPPING);
-  });
-
-  it('round-trips a fully populated mapping through AsyncStorage', async () => {
-    await saveNotionMapping(SAMPLE_MAPPING);
-    resetNotionMappingCache(); // force a re-read from storage
-    expect(await loadNotionMapping()).toEqual(SAMPLE_MAPPING);
-  });
-
-  it('serves subsequent loads from the in-memory cache', async () => {
-    await saveNotionMapping(SAMPLE_MAPPING);
-    // Corrupt the backing store: the cached value must still be returned.
-    await AsyncStorage.setItem(STORAGE_KEY, '{not-json');
-    expect(await loadNotionMapping()).toEqual(SAMPLE_MAPPING);
-  });
-
-  it('falls back to the empty mapping on malformed JSON', async () => {
+    resetNotionMappingCache();
     await AsyncStorage.setItem(STORAGE_KEY, '{not-json');
     expect(await loadNotionMapping()).toEqual(EMPTY_MAPPING);
   });
 
-  it('fills missing sections with null', async () => {
-    await AsyncStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({ daily: SAMPLE_MAPPING.daily }),
-    );
-    const mapping = await loadNotionMapping();
-    expect(mapping.daily).toEqual(SAMPLE_MAPPING.daily);
-    expect(mapping.reflection).toBeNull();
+  it('tells subscribers about changes', async () => {
+    const listener = jest.fn();
+    const unsubscribe = subscribeNotionMapping(listener);
+    await saveNotionMapping(mapping);
+    expect(peekNotionMapping()).toEqual(mapping);
+    await clearNotionMapping();
+    expect(peekNotionMapping()).toEqual(EMPTY_MAPPING);
+    expect(listener).toHaveBeenCalledTimes(2);
+    unsubscribe();
   });
 });
 
-describe('toServerConfig', () => {
-  it('returns undefined when nothing is configured (legacy mode)', () => {
-    expect(toServerConfig(EMPTY_MAPPING)).toBeUndefined();
-  });
-
-  it('omits null sections and strips display-only fields', () => {
-    const config = toServerConfig({ daily: SAMPLE_MAPPING.daily, reflection: null });
-    expect(config).toEqual({
+describe('parseMapping', () => {
+  it('reads habits stored by earlier versions', () => {
+    const old = {
       daily: {
-        dataSourceId: 'ds-daily',
-        properties: SAMPLE_MAPPING.daily?.properties,
+        ...daily,
+        properties: { ...daily.properties, habits: { output: 'Output', exercise: 'Run' } },
       },
-    });
-    // dataSourceName is a client-side label; the server never sees it.
-    expect(config).not.toHaveProperty('daily.dataSourceName');
-    expect(config).not.toHaveProperty('reflection');
+    };
+    expect(parseMapping(old).daily?.properties.habits).toEqual(['Output', 'Run']);
   });
 
-  it('includes weeklyType in the reflection section', () => {
-    const config = toServerConfig({ daily: null, reflection: SAMPLE_MAPPING.reflection });
-    expect(config).toEqual({
-      reflection: {
-        dataSourceId: 'ds-reflection',
-        properties: SAMPLE_MAPPING.reflection?.properties,
-        weeklyType: 'WeeklyReview',
-      },
+  it('drops a section that cannot work', () => {
+    expect(parseMapping({ daily: { ...daily, properties: {} }, reflection })).toEqual({
+      daily: null,
+      reflection,
     });
+    expect(parseMapping('nonsense')).toEqual(EMPTY_MAPPING);
   });
 });
 
 describe('suggestDailyMapping', () => {
-  const source = (properties: DataSourceSummary['properties']): DataSourceSummary => ({
-    id: 'ds-1',
-    title: 'Daily Journal',
-    properties,
-  });
-
-  it('matches known property names case-insensitively', () => {
-    const suggested = suggestDailyMapping(
-      source([
-        { name: 'date', type: 'date' },
-        { name: 'FEELING', type: 'select' },
-        { name: 'Diary', type: 'rich_text' },
-        { name: 'Tracked', type: 'rich_text' },
-      ]),
-    );
-    expect(suggested.dataSourceId).toBe('ds-1');
-    expect(suggested.dataSourceName).toBe('Daily Journal');
-    expect(suggested.properties.date).toBe('date');
-    expect(suggested.properties.feeling).toBe('FEELING');
-    expect(suggested.properties.diary).toBe('Diary');
-    expect(suggested.properties.tracked).toBe('Tracked');
-  });
-
-  it('matches Japanese aliases (日付 / 気分 / 日記)', () => {
+  it('recognizes Japanese names and takes every checkbox as a habit', () => {
     const suggested = suggestDailyMapping(
       source([
         { name: '日付', type: 'date' },
         { name: '気分', type: 'select' },
         { name: '日記', type: 'rich_text' },
+        { name: 'タスク', type: 'relation', relatedDataSourceId: 'ds-tasks' },
+        { name: '瞑想', type: 'checkbox' },
+        { name: '散歩', type: 'checkbox' },
       ]),
     );
-    expect(suggested.properties.date).toBe('日付');
-    expect(suggested.properties.feeling).toBe('気分');
-    expect(suggested.properties.diary).toBe('日記');
+    expect(suggested).toMatchObject({
+      properties: {
+        date: '日付',
+        feeling: '気分',
+        diary: '日記',
+        tasks: 'タスク',
+        habits: ['瞑想', '散歩'],
+      },
+      tasksDataSourceId: 'ds-tasks',
+    });
   });
 
-  it('falls back to the first property of the right type for unknown names', () => {
+  it('leaves unrelated columns alone instead of guessing', () => {
     const suggested = suggestDailyMapping(
       source([
         { name: 'Created', type: 'date' },
-        { name: 'Mood', type: 'select' },
+        { name: 'Priority', type: 'select', options: ['High', 'Low'] },
         { name: 'Notes', type: 'rich_text' },
-        { name: 'Toggl', type: 'rich_text' },
       ]),
     );
-    expect(suggested.properties.date).toBe('Created');
-    expect(suggested.properties.feeling).toBe('Mood');
-    expect(suggested.properties.diary).toBe('Notes');
-    // tracked skips the property already claimed by diary.
-    expect(suggested.properties.tracked).toBe('Toggl');
+    expect(suggested?.properties).toEqual({
+      date: 'Created',
+      feeling: null,
+      diary: null,
+      tasks: null,
+      habits: [],
+    });
   });
 
-  it('keeps legacy defaults when the schema has no candidate at all', () => {
-    const suggested = suggestDailyMapping(source([{ name: 'Name', type: 'title' }]));
-    expect(suggested.properties.date).toBe('Date');
-    expect(suggested.properties.feeling).toBe('Feeling');
-    expect(suggested.properties.diary).toBe('Diary');
-    expect(suggested.properties.tracked).toBe('Tracked');
-  });
-
-  it('maps only the habit checkboxes whose label matches (no type fallback)', () => {
+  it('recognizes a mood column by its options', () => {
     const suggested = suggestDailyMapping(
       source([
-        { name: 'Exercise', type: 'checkbox' },
-        { name: 'book', type: 'checkbox' },
-        { name: 'Meditation', type: 'checkbox' }, // unrelated → must not be guessed
+        { name: 'Date', type: 'date' },
+        { name: 'きもち', type: 'select', options: ['(^^)', '(TT)'] },
       ]),
     );
-    expect(suggested.properties.habits).toEqual({ exercise: 'Exercise', book: 'book' });
+    expect(suggested?.properties.feeling).toBe('きもち');
+  });
+
+  it('is null without a date column', () => {
+    expect(suggestDailyMapping(source([{ name: 'Name', type: 'title' }]))).toBeNull();
   });
 });
 
 describe('suggestReflectionMapping', () => {
-  it('matches known names and fills weeklyType', () => {
-    const suggested = suggestReflectionMapping({
-      id: 'ds-r',
-      title: 'Reflection',
-      properties: [
-        { name: 'Name', type: 'title' },
-        { name: 'Date', type: 'date' },
-        { name: 'Type', type: 'select' },
-        { name: 'よかったこと', type: 'rich_text' },
-        { name: 'よくなかったこと', type: 'rich_text' },
-        { name: 'トライできること', type: 'rich_text' },
-        { name: '次の具体目標', type: 'rich_text' },
-      ],
+  it('knows Keep / Problem / Try, and what the weekly option is called', () => {
+    expect(
+      suggestReflectionMapping(
+        source([
+          { name: 'Date', type: 'date' },
+          { name: 'Type', type: 'select', options: ['月次', '週次'] },
+          { name: 'Try', type: 'rich_text' },
+          { name: 'Keep', type: 'rich_text' },
+          { name: 'Problem', type: 'rich_text' },
+        ]),
+      ),
+    ).toMatchObject({
+      properties: { good: 'Keep', problem: 'Problem', tryNext: 'Try', nextGoal: null },
+      weeklyType: '週次',
     });
-    expect(suggested).toEqual({
-      dataSourceId: 'ds-r',
-      dataSourceName: 'Reflection',
-      properties: {
-        name: 'Name',
-        date: 'Date',
-        type: 'Type',
-        good: 'よかったこと',
-        problem: 'よくなかったこと',
-        tryNext: 'トライできること',
-        nextGoal: '次の具体目標',
-      },
-      weeklyType: 'Weekly',
-    });
-  });
-
-  it('assigns rich_text properties positionally when names are unknown', () => {
-    const suggested = suggestReflectionMapping({
-      id: 'ds-r',
-      title: 'KPT',
-      properties: [
-        { name: 'Field A', type: 'rich_text' },
-        { name: 'Field B', type: 'rich_text' },
-        { name: 'Field C', type: 'rich_text' },
-        { name: 'Field D', type: 'rich_text' },
-      ],
-    });
-    expect(suggested.properties.good).toBe('Field A');
-    expect(suggested.properties.problem).toBe('Field B');
-    expect(suggested.properties.tryNext).toBe('Field C');
-    expect(suggested.properties.nextGoal).toBe('Field D');
-  });
-
-  it('prefers English aliases (Keep/Problem/Try/Next) over position', () => {
-    const suggested = suggestReflectionMapping({
-      id: 'ds-r',
-      title: 'KPT',
-      properties: [
-        { name: 'Try', type: 'rich_text' },
-        { name: 'Keep', type: 'rich_text' },
-        { name: 'Problem', type: 'rich_text' },
-        { name: 'Next', type: 'rich_text' },
-      ],
-    });
-    expect(suggested.properties.good).toBe('Keep');
-    expect(suggested.properties.problem).toBe('Problem');
-    expect(suggested.properties.tryNext).toBe('Try');
-    expect(suggested.properties.nextGoal).toBe('Next');
   });
 });
 
-describe('dailyPropertyNames', () => {
-  it('returns the legacy PROPERTY_NAMES when no daily mapping is stored', () => {
-    expect(dailyPropertyNames(EMPTY_MAPPING)).toBe(PROPERTY_NAMES);
+describe('choosing among databases', () => {
+  it('sets up a real workspace without any help', async () => {
+    const fixture = journalFixture();
+    expect(suggestMapping(await listDataSources(fixture.client))).toEqual({
+      daily: fixture.daily,
+      reflection: fixture.reflection,
+    });
   });
 
-  it('uses mapped names and falls back per-habit for unmapped checkboxes', () => {
-    const names = dailyPropertyNames(SAMPLE_MAPPING);
-    expect(names.feeling).toBe('Mood');
-    expect(names.diary).toBe('Journal');
-    expect(names.tracked).toBe('Time');
-    expect(names.output).toBe('Write');
-    expect(names.exercise).toBe('Run');
-    // Habits absent from the mapping keep their legacy names.
-    expect(names.book).toBe(PROPERTY_NAMES.book);
-    expect(names.design).toBe(PROPERTY_NAMES.design);
-    expect(names.english).toBe(PROPERTY_NAMES.english);
+  it('puts the best fit first and hides what cannot work', () => {
+    const plain = source([{ name: 'Date', type: 'date' }], 'Plain');
+    const journal = source(
+      [
+        { name: 'Date', type: 'date' },
+        { name: 'Feeling', type: 'select' },
+      ],
+      'Journal',
+    );
+    const undated = source([{ name: 'Name', type: 'title' }], 'Undated');
+    expect(rankDataSources([plain, undated, journal], 'daily')).toEqual([
+      { source: journal, recommended: true },
+      { source: plain, recommended: false },
+    ]);
   });
+
+  it('does not decide between two that fit equally well', () => {
+    const columns = [
+      { name: 'Date', type: 'date' },
+      { name: 'Feeling', type: 'select' },
+    ];
+    const years = [source(columns, '2025'), source(columns, '2026')];
+    expect(suggestMapping(years).daily).toBeNull();
+  });
+});
+
+it('keeps the storage keys habits have always had', () => {
+  expect(habitsOf({ ...daily, properties: { ...daily.properties, habits: ['Output', '瞑想'] } })).toEqual([
+    { key: 'output', name: 'Output' },
+    { key: '瞑想', name: '瞑想' },
+  ]);
+  expect(habitsOf(null)).toEqual([]);
 });

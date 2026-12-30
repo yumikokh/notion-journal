@@ -27,10 +27,10 @@ export type NotionOAuthResult = {
 };
 
 /**
- * Drive a Notion OAuth flow. Returns the authorization code so the caller
- * can ship it to `notion-oauth-exchange` — tokens never touch the device.
- * Notion does not support PKCE, so the code alone is returned; the client
- * secret lives server-side only.
+ * Drive a Notion OAuth flow and return the authorization code. Notion does
+ * not support PKCE, so the caller trades the code for a token through
+ * `notion-oauth-exchange`, which holds the client secret and nothing else:
+ * the token comes straight back to this device and is not kept there.
  */
 export async function runNotionOAuthFlow(): Promise<NotionOAuthResult> {
   const clientId = getNotionOAuthClientId();

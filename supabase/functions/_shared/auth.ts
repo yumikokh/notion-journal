@@ -1,10 +1,9 @@
 // Resolves the calling user from the request's Supabase Auth JWT.
 //
 // All functions keep `verify_jwt = false` (the OAuth redirect bridges are
-// hit by external browsers, and legacy single-user requests carry only
-// the anon key), so user identity is resolved best-effort here instead:
-// a valid session JWT → user id, anything else → null and the function
-// falls back to the legacy env-based credentials.
+// hit by external browsers, and publishable keys aren't JWTs), so user
+// identity is resolved here instead: a valid session JWT → user id,
+// anything else → null, which callers must treat as "not signed in".
 
 export async function resolveUserId(req: Request): Promise<string | null> {
   const auth = req.headers.get('Authorization');

@@ -1,7 +1,18 @@
 # 開発フェーズ
 
-iOS 単体・個人利用ツールとして開発。Web対応・課金（RevenueCat）・オフライン同期はスコープ外。
-配布は TestFlight（`eas submit`）。App Store 公開申請は必須ゲートにしない。
+iOS 単体。作者以外にも配る前提で作る。Web対応はスコープ外、課金は未定。
+配布は TestFlight（`eas submit`）から始める。
+
+## 配る前に残っていること
+
+- [ ] 使わなくなった `notion-*` 関数を片づける（手順は `supabase/README.md`）
+- [ ] Notion の public integration を用意し、`EXPO_PUBLIC_NOTION_OAUTH_CLIENT_ID` を設定する（なければトークンの貼り付けになる）
+- [ ] AI の関数に利用制限をつける
+- [ ] Google の refresh token をサーバーに置かない形にする（iOS クライアント + PKCE、または EventKit）
+- [ ] プライバシーポリシーと App Store 用の説明
+- [ ] 気分のウィジェット（Phase 3。やるかは未定）
+
+> Phase 0〜5 は当初の計画の記録。今の仕様は `SPEC.md` と `DATA_MODEL.md` を見ること。
 
 ## Phase 0: セットアップ（数日）
 
@@ -74,5 +85,5 @@ iOS 単体・個人利用ツールとして開発。Web対応・課金（Revenue
 - [ ] 月次AIレポート自動生成
 - [ ] フィールド表示/非表示カスタマイズ
 - [ ] 生体認証ロック
-- [ ] オフライン記録 → 復帰時同期
+- [x] オフライン記録 → 復帰時同期（`src/features/outbox/`）
 - [ ] （将来プロダクト化する場合）課金・マーケティング → `nikki-spec-full.md` §9, §12

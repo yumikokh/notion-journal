@@ -1,4 +1,4 @@
-// Returns whether a Google refresh token is stored. Used by the Settings
+// Returns whether the caller has a Google refresh token stored. Used by the Settings
 // screen to show the connection state without revealing token bytes.
 
 import { handleOptions, json } from '../_shared/cors.ts';
@@ -16,7 +16,7 @@ Deno.serve(async (req) => {
 
   try {
     const userId = await resolveUserId(req);
-    const row = await getStoredOAuth(userId);
+    const row = userId ? await getStoredOAuth(userId) : null;
     if (!row) return json({ connected: false });
     return json({
       connected: true,

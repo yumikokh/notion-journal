@@ -1,19 +1,16 @@
 /**
- * User-configurable Notion mapping: which data sources back the Daily /
- * Reflection journals and which property names map to each app field.
+ * Which Notion data sources back the journal, and which of their columns
+ * back each app field. Chosen by the user during onboarding (or filled in
+ * by the template), editable in Settings, stored on this device only.
  *
- * Persisted in AsyncStorage (`notion-journal.notion_mapping`, per
- * DATA_MODEL.md) and shipped to Edge Functions as `body.config` on every
- * Notion-touching call. `null` sections mean "not configured" — the
- * server then falls back to its legacy env/default mapping, so the
- * original single-user setup keeps working untouched.
+ * `null` for a field means the user has no column for it; the matching
+ * feature then doesn't appear in the app at all. That is what lets someone
+ * else's database — with none of the author's columns — still work.
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { HABITS, type HabitKey } from '@/features/journal/draft';
-
-import { PROPERTY_NAMES } from './types';
+import { FEELINGS } from '@/features/journal/feelings';
 
 const STORAGE_KEY = 'notion-journal.notion_mapping';
 
@@ -22,27 +19,30 @@ export type DailyMapping = {
   dataSourceName: string;
   properties: {
     date: string;
-    feeling: string;
-    diary: string;
-    tracked: string;
-    /** app habit key → Notion checkbox property name (unmapped = absent) */
-    habits: Partial<Record<HabitKey, string>>;
+    feeling: string | null;
+    diary: string | null;
+    /** Relation to the user's tasks; read only. */
+    tasks: string | null;
+    /** Checkbox columns tracked as habits, in display order. */
+    habits: string[];
   };
+  /** Data source the `tasks` relation points at. */
+  tasksDataSourceId: string | null;
 };
 
 export type ReflectionMapping = {
   dataSourceId: string;
   dataSourceName: string;
   properties: {
-    name: string;
     date: string;
-    type: string;
-    good: string;
-    problem: string;
-    tryNext: string;
-    nextGoal: string;
+    /** Select that tells weekly pages from others; null = every page is weekly. */
+    type: string | null;
+    good: string | null;
+    problem: string | null;
+    tryNext: string | null;
+    nextGoal: string | null;
   };
-  /** `Type` select value that marks a weekly entry. */
+  /** `type` option that marks a weekly entry. */
   weeklyType: string;
 };
 
@@ -53,71 +53,129 @@ export type NotionMapping = {
 
 export const EMPTY_MAPPING: NotionMapping = { daily: null, reflection: null };
 
-// --- Persistence ----------------------------------------------------------
+// --- Persistence ------------------------------------------------------------
 
-let cache: NotionMapping | null = null;
+type Listener = () => void;
+
+let current: NotionMapping | undefined; // undefined = not read yet
+const listeners = new Set<Listener>();
+
+function publish(next: NotionMapping): void {
+  current = next;
+  listeners.forEach((listener) => listener());
+}
 
 export async function loadNotionMapping(): Promise<NotionMapping> {
-  if (cache) return cache;
+  if (current) return current;
+  let stored = EMPTY_MAPPING;
   try {
     const raw = await AsyncStorage.getItem(STORAGE_KEY);
-    if (!raw) return (cache = EMPTY_MAPPING);
-    const parsed = JSON.parse(raw) as Partial<NotionMapping>;
-    return (cache = {
-      daily: parsed.daily ?? null,
-      reflection: parsed.reflection ?? null,
-    });
+    if (raw) stored = parseMapping(JSON.parse(raw));
   } catch {
-    return (cache = EMPTY_MAPPING);
+    // Unreadable settings are treated as "not set up yet".
   }
+  // A save may have landed while the read was in flight.
+  if (!current) publish(stored);
+  return current ?? stored;
 }
 
 export async function saveNotionMapping(mapping: NotionMapping): Promise<void> {
-  cache = mapping;
   await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(mapping));
+  publish(mapping);
 }
 
 export async function clearNotionMapping(): Promise<void> {
-  cache = null;
   await AsyncStorage.removeItem(STORAGE_KEY);
+  publish(EMPTY_MAPPING);
 }
 
-/** Test helper — reset the in-memory cache between cases. */
+/** Synchronous view for `useSyncExternalStore`; undefined until first read. */
+export function peekNotionMapping(): NotionMapping | undefined {
+  return current;
+}
+
+export function subscribeNotionMapping(listener: Listener): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** Test helper — forget the in-memory copy between cases. */
 export function resetNotionMappingCache(): void {
-  cache = null;
+  current = undefined;
 }
 
-// --- Server payload -------------------------------------------------------
-
-/**
- * The `config` object attached to Edge Function request bodies. Matches
- * `RequestNotionConfig` in supabase/functions/_shared/notion-config.ts.
- * Returns undefined when nothing is configured (legacy mode).
- */
-export function toServerConfig(
-  mapping: NotionMapping,
-): Record<string, unknown> | undefined {
-  const config: Record<string, unknown> = {};
-  if (mapping.daily) {
-    config.daily = {
-      dataSourceId: mapping.daily.dataSourceId,
-      properties: mapping.daily.properties,
-    };
-  }
-  if (mapping.reflection) {
-    config.reflection = {
-      dataSourceId: mapping.reflection.dataSourceId,
-      properties: mapping.reflection.properties,
-      weeklyType: mapping.reflection.weeklyType,
-    };
-  }
-  return Object.keys(config).length > 0 ? config : undefined;
+function text(value: unknown): string | null {
+  return typeof value === 'string' && value.length > 0 ? value : null;
 }
 
-// --- Auto-detection -------------------------------------------------------
+/** Validate a stored mapping; a section that lost its essentials is dropped. */
+export function parseMapping(value: unknown): NotionMapping {
+  if (typeof value !== 'object' || value === null) return EMPTY_MAPPING;
+  const { daily, reflection } = value as {
+    daily?: Partial<DailyMapping> | null;
+    reflection?: Partial<ReflectionMapping> | null;
+  };
 
-/** One property of a Notion data source schema, as returned by the server. */
-export type DataSourceProperty = { name: string; type: string };
+  const dailyDate = text(daily?.properties?.date);
+  const reflectionDate = text(reflection?.properties?.date);
+  return {
+    daily:
+      daily?.dataSourceId && daily.properties && dailyDate
+        ? {
+            dataSourceId: daily.dataSourceId,
+            dataSourceName: daily.dataSourceName ?? '',
+            properties: {
+              date: dailyDate,
+              feeling: text(daily.properties.feeling),
+              diary: text(daily.properties.diary),
+              tasks: text(daily.properties.tasks),
+              habits: parseHabits(daily.properties.habits),
+            },
+            tasksDataSourceId: text(daily.tasksDataSourceId),
+          }
+        : null,
+    reflection:
+      reflection?.dataSourceId && reflection.properties && reflectionDate
+        ? {
+            dataSourceId: reflection.dataSourceId,
+            dataSourceName: reflection.dataSourceName ?? '',
+            properties: {
+              date: reflectionDate,
+              type: text(reflection.properties.type),
+              good: text(reflection.properties.good),
+              problem: text(reflection.properties.problem),
+              tryNext: text(reflection.properties.tryNext),
+              nextGoal: text(reflection.properties.nextGoal),
+            },
+            weeklyType: reflection.weeklyType ?? DEFAULT_WEEKLY_TYPE,
+          }
+        : null,
+  };
+}
+
+/** Habits used to be stored as `{ appKey: columnName }`; accept both. */
+function parseHabits(value: unknown): string[] {
+  const names = Array.isArray(value)
+    ? value
+    : typeof value === 'object' && value !== null
+      ? Object.values(value)
+      : [];
+  return names.filter((name): name is string => typeof name === 'string');
+}
+
+// --- Schema -----------------------------------------------------------------
+
+/** One column of a Notion data source, reduced to what mapping needs. */
+export type DataSourceProperty = {
+  name: string;
+  type: string;
+  /** Option names, in Notion order (select / status). */
+  options?: string[];
+  /** Options in the status column's "complete" group. */
+  completeOptions?: string[];
+  /** Data source on the other end (relation). */
+  relatedDataSourceId?: string;
+};
 
 export type DataSourceSummary = {
   id: string;
@@ -125,107 +183,178 @@ export type DataSourceSummary = {
   properties: DataSourceProperty[];
 };
 
+// --- Suggestions ------------------------------------------------------------
+
+const DEFAULT_WEEKLY_TYPE = 'Weekly';
+const WEEKLY_OPTION = /weekly|週/i;
+
+const DAILY_NAMES = {
+  date: ['Date', '日付'],
+  feeling: ['Feeling', '気分', 'Mood'],
+  diary: ['Diary', '日記', 'Highlight', 'ハイライト', '要約'],
+  tasks: ['Tasks', 'Task', 'タスク', 'やったこと'],
+};
+
+const REFLECTION_NAMES = {
+  date: ['Date', '日付'],
+  type: ['Type', '種別', '種類'],
+  good: ['よかったこと', 'Good', 'Keep'],
+  problem: ['よくなかったこと', 'Bad', 'Problem'],
+  tryNext: ['トライできること', 'Try'],
+  nextGoal: ['次の具体目標', '次の目標', 'Next'],
+};
+
 function findByName(
   props: DataSourceProperty[],
   type: string,
   candidates: string[],
-): string | undefined {
-  const lower = candidates.map((c) => c.toLowerCase());
-  return props.find(
-    (p) => p.type === type && lower.includes(p.name.toLowerCase()),
-  )?.name;
+): DataSourceProperty | undefined {
+  // Candidates are ordered by preference, so search by candidate first.
+  for (const candidate of candidates) {
+    const match = props.find(
+      (p) => p.type === type && p.name.toLowerCase() === candidate.toLowerCase(),
+    );
+    if (match) return match;
+  }
+  return undefined;
 }
 
-function firstOfType(
-  props: DataSourceProperty[],
-  type: string,
-  exclude: (string | undefined)[] = [],
-): string | undefined {
-  return props.find((p) => p.type === type && !exclude.includes(p.name))?.name;
+function firstOfType(props: DataSourceProperty[], type: string): DataSourceProperty | undefined {
+  return props.find((p) => p.type === type);
 }
 
 /**
- * Propose a Daily mapping from a data source schema: exact/known names
- * first, then the first property of the right type. Habit checkboxes are
- * matched by the habit's English label only — a wrong guess there would
- * silently write to someone's unrelated checkbox.
+ * Propose a daily mapping. Returns null when the data source has no date
+ * column, which the journal can't do without. The other columns are only
+ * suggested on a name (or content) match: writing moods into somebody's
+ * unrelated select would be worse than leaving the field empty.
  */
-export function suggestDailyMapping(source: DataSourceSummary): DailyMapping {
+export function suggestDailyMapping(source: DataSourceSummary): DailyMapping | null {
   const props = source.properties;
-  const date =
-    findByName(props, 'date', ['Date', '日付']) ?? firstOfType(props, 'date') ?? 'Date';
+  const date = findByName(props, 'date', DAILY_NAMES.date) ?? firstOfType(props, 'date');
+  if (!date) return null;
+
   const feeling =
-    findByName(props, 'select', ['Feeling', '気分']) ??
-    firstOfType(props, 'select') ??
-    'Feeling';
-  const diary =
-    findByName(props, 'rich_text', ['Diary', '日記', 'Highlight']) ??
-    firstOfType(props, 'rich_text') ??
-    'Diary';
-  const tracked =
-    findByName(props, 'rich_text', ['Tracked']) ??
-    firstOfType(props, 'rich_text', [diary]) ??
-    'Tracked';
+    findByName(props, 'select', DAILY_NAMES.feeling) ??
+    props.find(
+      (p) => p.type === 'select' && p.options?.some((o) => (FEELINGS as readonly string[]).includes(o)),
+    );
+  const tasks = findByName(props, 'relation', DAILY_NAMES.tasks);
 
-  const habits: Partial<Record<HabitKey, string>> = {};
-  for (const habit of HABITS) {
-    const match = findByName(props, 'checkbox', [habit.label]);
-    if (match) habits[habit.key] = match;
-  }
-
-  return {
-    dataSourceId: source.id,
-    dataSourceName: source.title,
-    properties: { date, feeling, diary, tracked, habits },
-  };
-}
-
-/** Propose a Reflection (KPT) mapping from a data source schema. */
-export function suggestReflectionMapping(source: DataSourceSummary): ReflectionMapping {
-  const props = source.properties;
-  const rich = (candidates: string[], fallbackIndex: number): string => {
-    const byName = findByName(props, 'rich_text', candidates);
-    if (byName) return byName;
-    const richProps = props.filter((p) => p.type === 'rich_text');
-    return richProps[fallbackIndex]?.name ?? candidates[0];
-  };
   return {
     dataSourceId: source.id,
     dataSourceName: source.title,
     properties: {
-      name: firstOfType(props, 'title') ?? 'Name',
-      date: findByName(props, 'date', ['Date', '日付']) ?? firstOfType(props, 'date') ?? 'Date',
-      type:
-        findByName(props, 'select', ['Type', '種別']) ??
-        firstOfType(props, 'select') ??
-        'Type',
-      good: rich(['よかったこと', 'Good', 'Keep'], 0),
-      problem: rich(['よくなかったこと', 'Problem'], 1),
-      tryNext: rich(['トライできること', 'Try'], 2),
-      nextGoal: rich(['次の具体目標', 'Next'], 3),
+      date: date.name,
+      feeling: feeling?.name ?? null,
+      diary: findByName(props, 'rich_text', DAILY_NAMES.diary)?.name ?? null,
+      tasks: tasks?.name ?? null,
+      habits: props.filter((p) => p.type === 'checkbox').map((p) => p.name),
     },
-    weeklyType: 'Weekly',
+    tasksDataSourceId: tasks?.relatedDataSourceId ?? null,
   };
 }
 
-/** Widened PROPERTY_NAMES shape: same keys, arbitrary Notion column names. */
-export type DailyPropertyNameMap = Record<keyof typeof PROPERTY_NAMES, string>;
+/** Propose a weekly-reflection mapping; null without a date column. */
+export function suggestReflectionMapping(source: DataSourceSummary): ReflectionMapping | null {
+  const props = source.properties;
+  const date = findByName(props, 'date', REFLECTION_NAMES.date) ?? firstOfType(props, 'date');
+  if (!date) return null;
+
+  const type = findByName(props, 'select', REFLECTION_NAMES.type);
+  const field = (candidates: string[]) => findByName(props, 'rich_text', candidates)?.name ?? null;
+
+  return {
+    dataSourceId: source.id,
+    dataSourceName: source.title,
+    properties: {
+      date: date.name,
+      type: type?.name ?? null,
+      good: field(REFLECTION_NAMES.good),
+      problem: field(REFLECTION_NAMES.problem),
+      tryNext: field(REFLECTION_NAMES.tryNext),
+      nextGoal: field(REFLECTION_NAMES.nextGoal),
+    },
+    weeklyType: weeklyOptionOf(type),
+  };
+}
+
+/** The select option that marks weekly pages, e.g. "Weekly" or "週次". */
+export function weeklyOptionOf(type: DataSourceProperty | undefined): string {
+  return type?.options?.find((o) => WEEKLY_OPTION.test(o)) ?? DEFAULT_WEEKLY_TYPE;
+}
 
 /**
- * Property names for parsing/serializing Daily pages on the client.
- * Falls back to the legacy hardcoded names when no mapping is stored.
+ * Order data sources by how well they fit, so the right one is on top of
+ * the picker. Ones that can't work (no date column) are left out.
  */
-export function dailyPropertyNames(mapping: NotionMapping): DailyPropertyNameMap {
-  const daily = mapping.daily;
-  if (!daily) return PROPERTY_NAMES;
-  return {
-    feeling: daily.properties.feeling,
-    diary: daily.properties.diary,
-    tracked: daily.properties.tracked,
-    output: daily.properties.habits.output ?? PROPERTY_NAMES.output,
-    book: daily.properties.habits.book ?? PROPERTY_NAMES.book,
-    design: daily.properties.habits.design ?? PROPERTY_NAMES.design,
-    english: daily.properties.habits.english ?? PROPERTY_NAMES.english,
-    exercise: daily.properties.habits.exercise ?? PROPERTY_NAMES.exercise,
+export function rankDataSources(
+  sources: DataSourceSummary[],
+  section: 'daily' | 'reflection',
+): { source: DataSourceSummary; recommended: boolean }[] {
+  const score = (source: DataSourceSummary): number => {
+    if (section === 'daily') {
+      const mapping = suggestDailyMapping(source);
+      if (!mapping) return -1;
+      const { feeling, diary, tasks } = mapping.properties;
+      return (feeling ? 2 : 0) + (diary ? 2 : 0) + (tasks ? 1 : 0);
+    }
+    const mapping = suggestReflectionMapping(source);
+    if (!mapping) return -1;
+    const { good, problem, tryNext, nextGoal } = mapping.properties;
+    return [good, problem, tryNext, nextGoal].filter(Boolean).length;
   };
+
+  const scored = sources
+    .map((source) => ({ source, score: score(source) }))
+    .filter((entry) => entry.score >= 0)
+    .sort((a, b) => b.score - a.score);
+  const best = scored[0]?.score ?? 0;
+  return scored.map((entry) => ({
+    source: entry.source,
+    recommended: entry.score >= 2 && entry.score === best,
+  }));
+}
+
+/**
+ * Fill in a whole mapping for a new user. A database is only picked when it
+ * is the single best fit; between equals (say, one journal per year) the
+ * choice is theirs.
+ */
+export function suggestMapping(sources: DataSourceSummary[]): NotionMapping {
+  const onlyBest = (section: 'daily' | 'reflection'): DataSourceSummary | null => {
+    const best = rankDataSources(sources, section).filter((entry) => entry.recommended);
+    return best.length === 1 ? best[0].source : null;
+  };
+  const daily = onlyBest('daily');
+  const reflection = onlyBest('reflection');
+  return {
+    daily: daily && suggestDailyMapping(daily),
+    reflection: reflection && suggestReflectionMapping(reflection),
+  };
+}
+
+// --- Habits -----------------------------------------------------------------
+
+/** A habit as the app shows it; `key` is what cached entries are keyed by. */
+export type HabitDef = { key: string; name: string };
+
+/**
+ * Habits used to be a fixed set of five stored under lowercase keys, and
+ * calendar display settings on people's devices still refer to them.
+ */
+const LEGACY_HABIT_KEYS: Record<string, string> = {
+  Output: 'output',
+  Book: 'book',
+  Design: 'design',
+  English: 'english',
+  Exercise: 'exercise',
+};
+
+export function habitKey(columnName: string): string {
+  return LEGACY_HABIT_KEYS[columnName] ?? columnName;
+}
+
+export function habitsOf(daily: DailyMapping | null): HabitDef[] {
+  return (daily?.properties.habits ?? []).map((name) => ({ key: habitKey(name), name }));
 }
