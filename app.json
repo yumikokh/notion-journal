@@ -26,6 +26,7 @@
     },
     "plugins": [
       "./plugins/with-pod-deployment-target",
+      "./plugins/with-scene-delegate",
       "expo-router",
       "expo-image",
       [

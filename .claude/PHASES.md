@@ -10,6 +10,7 @@ iOS 単体。作者以外にも配る前提で作る。Web対応はスコープ�
 - [ ] AI の関数に利用制限をつける
 - [ ] Google の refresh token をサーバーに置かない形にする（iOS クライアント + PKCE、または EventKit）
 - [ ] プライバシーポリシーと App Store 用の説明
+- [ ] Expo SDK 58 以降に上げて `plugins/with-scene-delegate.js` を外す（iOS 27 での起動対応が標準で入る。SDK 56 の Hermes にあるメモリの問題も直る）
 - [ ] 気分のウィジェット（Phase 3。やるかは未定）
 
 > Phase 0〜5 は当初の計画の記録。今の仕様は `SPEC.md` と `DATA_MODEL.md` を見ること。
