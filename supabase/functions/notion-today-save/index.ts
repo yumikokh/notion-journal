@@ -20,11 +20,9 @@
 //     leaves them untouched. Omitting `bodyMarkdown` leaves body untouched.
 
 import { handleOptions, json } from '../_shared/cors.ts';
+import { NOTION_NOT_CONNECTED_ERROR, resolveNotionAuth } from '../_shared/notion-connection.ts';
+import { resolveDailyConfig, type RequestNotionConfig } from '../_shared/notion-config.ts';
 import { NotionClient, NotionError } from '../_shared/notion.ts';
-
-const NOTION_TOKEN = Deno.env.get('NOTION_TOKEN');
-const NOTION_DATA_SOURCE_ID =
-  Deno.env.get('NOTION_DB_ID') ?? '9d854c37-a54c-835f-b449-876db44cf666';
 
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -45,6 +43,7 @@ type SaveRequest = {
    * pages — we fall back to `replace_content` in that case.
    */
   lastSyncedBody?: string;
+  config?: RequestNotionConfig;
 };
 
 type PageResponse = { id: string };
@@ -54,26 +53,33 @@ Deno.serve(async (req) => {
   if (cors) return cors;
 
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
-  if (!NOTION_TOKEN) return json({ error: 'NOTION_TOKEN env not set' }, 500);
+
+  const auth = await resolveNotionAuth(req);
+  if (!auth) return json({ error: NOTION_NOT_CONNECTED_ERROR }, 401);
 
   const body = (await req.json().catch(() => null)) as SaveRequest | null;
   if (!body || typeof body.date !== 'string') {
     return json({ error: 'invalid payload (date required)' }, 400);
   }
 
-  const notion = new NotionClient(NOTION_TOKEN);
+  const daily = resolveDailyConfig(body.config);
+  const notion = new NotionClient(auth.token);
 
   try {
     let pageId = body.notionPageId;
 
     if (!pageId) {
       // CREATE: always set identity (Title + Date), plus any caller props.
+      // The client-supplied `properties` payload is passed through as-is
+      // (already keyed by the caller's mapped property names).
       const props = {
         ...(body.properties ?? {}),
-        Title: { title: [{ text: { content: `@${formatTitleDate(body.date)}` } }] },
-        Date: { date: { start: body.date } },
+        // 'title' is the universal property ID of a data source's title
+        // column, so creation works whatever the user named that column.
+        title: { title: [{ text: { content: `@${formatTitleDate(body.date)}` } }] },
+        [daily.properties.date]: { date: { start: body.date } },
       };
-      const created = await notion.createPage<PageResponse>(NOTION_DATA_SOURCE_ID, props);
+      const created = await notion.createPage<PageResponse>(daily.dataSourceId, props);
       pageId = created.id;
     } else if (body.properties !== undefined) {
       // UPDATE PROPERTIES: only the caller-provided fields, leave Title/Date alone.

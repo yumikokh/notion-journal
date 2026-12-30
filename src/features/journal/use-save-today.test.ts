@@ -1,7 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { emptySnapshot } from '@/features/notion/mapping';
-import { PROPERTY_NAMES } from '@/features/notion/types';
 import type { TodayEntrySnapshot } from '@/features/notion/types';
 import type { MonthEntry } from '@/lib/supabase';
 
@@ -31,15 +30,15 @@ describe('snapshotToMonthEntry', () => {
     expect(snapshotToMonthEntry(snap)).toBeNull();
   });
 
-  it('remaps lowercase habit keys to Notion property names', () => {
+  it('keeps habits keyed by the app-side HabitKey', () => {
     const me = snapshotToMonthEntry(baseSnap);
     expect(me).not.toBeNull();
     expect(me?.habits).toEqual({
-      [PROPERTY_NAMES.output]: true,
-      [PROPERTY_NAMES.book]: false,
-      [PROPERTY_NAMES.design]: true,
-      [PROPERTY_NAMES.english]: false,
-      [PROPERTY_NAMES.exercise]: true,
+      output: true,
+      book: false,
+      design: true,
+      english: false,
+      exercise: true,
     });
   });
 
@@ -71,7 +70,7 @@ describe('upsertMonthEntry', () => {
       feeling: '(TT)',
       feelingColor: 'blue',
       icon: null,
-      habits: { Output: false, Book: true },
+      habits: { output: false, book: true },
       diary: '前日のDIARY',
       coverUrl: null,
     },
@@ -81,7 +80,7 @@ describe('upsertMonthEntry', () => {
       feeling: null,
       feelingColor: null,
       icon: null,
-      habits: { Output: false, Book: false, Custom: true },
+      habits: { output: false, book: false, custom: true },
       diary: '',
       coverUrl: null,
     },
@@ -96,15 +95,15 @@ describe('upsertMonthEntry', () => {
     expect(updated?.diary).toBe('AIまとめ');
   });
 
-  it('preserves habit columns the server reported but the snapshot does not model', () => {
+  it('preserves habit keys the server reported but the snapshot does not model', () => {
     const next = snapshotToMonthEntry(baseSnap);
     const out = upsertMonthEntry(existing, next);
     const updated = out.find((e) => e.date === '2026-05-25');
-    // "Custom" was on the server but isn't in HABITS — it must survive.
-    expect(updated?.habits.Custom).toBe(true);
+    // "custom" was on the server but isn't in HABITS — it must survive.
+    expect(updated?.habits.custom).toBe(true);
     // Modeled habits take the new value.
-    expect(updated?.habits[PROPERTY_NAMES.output]).toBe(true);
-    expect(updated?.habits[PROPERTY_NAMES.design]).toBe(true);
+    expect(updated?.habits.output).toBe(true);
+    expect(updated?.habits.design).toBe(true);
   });
 
   it('appends when no entry exists for the date', () => {

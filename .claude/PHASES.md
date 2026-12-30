@@ -17,8 +17,8 @@ iOS 単体・個人利用ツールとして開発。Web対応・課金（Revenue
 
 ## Phase 1: デイリー入力 → Notion 書き込み（1.5〜2週間）
 
-- [ ] Notion OAuth 認証フロー（Supabase Edge Function 経由）
-- [ ] DB選択 + スキーママッピングUI
+- [x] Notion OAuth 認証フロー（Supabase Edge Function 経由）
+- [x] DB選択 + スキーママッピングUI
 - [ ] Today画面: Feelingピッカー（その日の総合気分・プロパティ）
 - [ ] Today画面: Moment 投稿（本文 + 瞬間の Feeling）→ Daily 本文に callout を append
 - [ ] Today画面: Moment タイムライン表示（当日の投稿を時系列で）

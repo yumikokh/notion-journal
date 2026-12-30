@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { isValidAIOutput } from '@/features/journal/ai-prompt';
 import { diaryOnlyNotionUpdate } from '@/features/notion/mapping';
+import { dailyPropertyNames, loadNotionMapping } from '@/features/notion/mapping-config';
 import type { TodayEntrySnapshot } from '@/features/notion/types';
 import { loadCustomPrompt } from '@/features/settings/prompt-storage';
 import { invokeAiStructure, invokeNotionTodaySave } from '@/lib/supabase';
@@ -38,7 +39,7 @@ export function useSummarizeDay(date: string) {
       const { notionPageId: pageId } = await invokeNotionTodaySave({
         notionPageId,
         date,
-        ...diaryOnlyNotionUpdate(diary),
+        ...diaryOnlyNotionUpdate(diary, dailyPropertyNames(await loadNotionMapping())),
       });
       return { diary, notionPageId: pageId };
     },

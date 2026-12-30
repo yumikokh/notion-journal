@@ -2,7 +2,8 @@
 // Aggregates 2026/Daily entries for a given week and asks Claude for a
 // one-shot reflection: summary, patterns, KPT proposals, next-week focus.
 //
-// Input:  { weekStart: "YYYY-MM-DD", weekEnd: "YYYY-MM-DD" (inclusive) }
+// Input:  { weekStart: "YYYY-MM-DD", weekEnd: "YYYY-MM-DD" (inclusive),
+//           calendarId?: string, config?: RequestNotionConfig }
 // Output: { analysis: WeeklyAnalysis, source: { dailyCount, calendarEventCount } }
 //
 // `weekEnd` is inclusive (a Sunday-anchored week passes Monday→Sunday).
@@ -12,6 +13,7 @@
 // journal-only path always runs.
 
 import { handleOptions, json } from '../_shared/cors.ts';
+import { resolveUserId } from '../_shared/auth.ts';
 import {
   type CalendarEvent,
   getStoredOAuth,
@@ -19,11 +21,10 @@ import {
   readGoogleEnv,
   refreshAccessToken,
 } from '../_shared/google.ts';
+import { NOTION_NOT_CONNECTED_ERROR, resolveNotionAuth } from '../_shared/notion-connection.ts';
+import { resolveDailyConfig, type RequestNotionConfig } from '../_shared/notion-config.ts';
 import { NotionClient, NotionError } from '../_shared/notion.ts';
 
-const NOTION_TOKEN = Deno.env.get('NOTION_TOKEN');
-const NOTION_DATA_SOURCE_ID =
-  Deno.env.get('NOTION_DB_ID') ?? '9d854c37-a54c-835f-b449-876db44cf666';
 const ANTHROPIC_API_KEY = Deno.env.get('ANTHROPIC_API_KEY');
 const MODEL = 'claude-sonnet-4-6';
 
@@ -91,7 +92,12 @@ type AnthropicResponse = {
   content?: Array<{ type: string; text?: string }>;
 };
 
-type Req = { weekStart?: string; weekEnd?: string };
+type Req = {
+  weekStart?: string;
+  weekEnd?: string;
+  calendarId?: string;
+  config?: RequestNotionConfig;
+};
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -187,11 +193,13 @@ export function buildCalendarSection(events: CalendarEvent[]): string {
  * issue #29 acceptance criteria).
  */
 async function fetchWeekCalendarEvents(
+  userId: string | null,
+  calendarId: string,
   weekStart: string,
   weekEnd: string,
 ): Promise<CalendarEvent[] | null> {
   try {
-    const row = await getStoredOAuth();
+    const row = await getStoredOAuth(userId);
     if (!row) return null;
     const env = readGoogleEnv();
     if (!env) {
@@ -208,7 +216,7 @@ async function fetchWeekCalendarEvents(
     const timeMax = `${nextDay(weekEnd)}T00:00:00+09:00`;
     return await listCalendarEvents({
       accessToken,
-      calendarId: 'primary',
+      calendarId,
       timeMin,
       timeMax,
     });
@@ -223,8 +231,10 @@ Deno.serve(async (req) => {
   if (cors) return cors;
 
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
-  if (!NOTION_TOKEN) return json({ error: 'NOTION_TOKEN env not set' }, 500);
   if (!ANTHROPIC_API_KEY) return json({ error: 'ANTHROPIC_API_KEY env not set' }, 500);
+
+  const auth = await resolveNotionAuth(req);
+  if (!auth) return json({ error: NOTION_NOT_CONNECTED_ERROR }, 401);
 
   const body = (await req.json().catch(() => null)) as Req | null;
   if (!body?.weekStart || !DATE_RE.test(body.weekStart)) {
@@ -237,7 +247,8 @@ Deno.serve(async (req) => {
     return json({ error: 'weekStart must be <= weekEnd' }, 400);
   }
 
-  const notion = new NotionClient(NOTION_TOKEN);
+  const daily = resolveDailyConfig(body.config);
+  const notion = new NotionClient(auth.token);
   const endExclusive = nextDay(body.weekEnd);
 
   try {
@@ -246,11 +257,11 @@ Deno.serve(async (req) => {
     let cursor: string | undefined;
     do {
       const query: QueryResponse = await notion.queryDataSource(
-        NOTION_DATA_SOURCE_ID,
+        daily.dataSourceId,
         {
           and: [
-            { property: 'Date', date: { on_or_after: body.weekStart } },
-            { property: 'Date', date: { before: endExclusive } },
+            { property: daily.properties.date, date: { on_or_after: body.weekStart } },
+            { property: daily.properties.date, date: { before: endExclusive } },
           ],
         },
         { pageSize: 100, startCursor: cursor },
@@ -263,12 +274,16 @@ Deno.serve(async (req) => {
     const digests: DailyDigest[] = await Promise.all(
       pages.map(async (page) => {
         const props = (page.properties ?? {}) as Record<string, unknown>;
-        const dateProp = props.Date as { date?: { start?: string } } | undefined;
+        const dateProp = props[daily.properties.date] as
+          | { date?: { start?: string } }
+          | undefined;
         const date = dateProp?.date?.start ?? '';
-        const feelingProp = props.Feeling as
+        const feelingProp = props[daily.properties.feeling] as
           | { select?: { name?: string } | null }
           | undefined;
-        const diaryProp = props.Diary as { rich_text?: RichTextItem[] } | undefined;
+        const diaryProp = props[daily.properties.diary] as
+          | { rich_text?: RichTextItem[] }
+          | undefined;
 
         const habits: string[] = [];
         for (const [name, raw] of Object.entries(props)) {
@@ -297,7 +312,13 @@ Deno.serve(async (req) => {
     digests.sort((a, b) => a.date.localeCompare(b.date));
 
     // 2b. Optionally pull the week's calendar events (best-effort).
-    const events = await fetchWeekCalendarEvents(body.weekStart, body.weekEnd);
+    const userId = await resolveUserId(req);
+    const events = await fetchWeekCalendarEvents(
+      userId,
+      body.calendarId ?? 'primary',
+      body.weekStart,
+      body.weekEnd,
+    );
     const promptBody =
       buildPromptBody(body.weekStart, body.weekEnd, digests) +
       buildCalendarSection(events ?? []);

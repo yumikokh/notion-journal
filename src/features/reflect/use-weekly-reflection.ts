@@ -1,8 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 
+import { loadNotionMapping } from '@/features/notion/mapping-config';
 import { invokeNotionWeeklyGet } from '@/lib/supabase';
 
-import { notionPageToWeeklyReflection, type WeeklyReflection } from './weekly-reflection';
+import {
+  REFLECTION_PROPERTY_NAMES,
+  notionPageToWeeklyReflection,
+  type WeeklyReflection,
+} from './weekly-reflection';
 import type { WeekRange } from './week-range';
 
 type UseWeeklyReflectionOptions = {
@@ -29,7 +34,14 @@ export function useWeeklyReflection(range: WeekRange, options: UseWeeklyReflecti
       // `bodyMarkdown` is optional on the response type only so the client
       // keeps working against an older `notion-weekly-get` deployment that
       // doesn't return it; default to '' in that case.
-      return notionPageToWeeklyReflection(page, range.start, range.end, bodyMarkdown ?? '');
+      const mapping = await loadNotionMapping();
+      return notionPageToWeeklyReflection(
+        page,
+        range.start,
+        range.end,
+        bodyMarkdown ?? '',
+        mapping.reflection?.properties ?? REFLECTION_PROPERTY_NAMES,
+      );
     },
     enabled: options.enabled ?? true,
   });

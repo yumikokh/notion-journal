@@ -418,6 +418,15 @@ verify_jwt = false
 [functions.notion-today-save]
 verify_jwt = false
 
+[functions.notion-today-append]
+verify_jwt = false
+
+[functions.notion-journal-range]
+verify_jwt = false
+
+[functions.notion-weekly-list]
+verify_jwt = false
+
 [functions.ai-structure]
 verify_jwt = false
 
@@ -456,4 +465,25 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.google-oauth-redirect]
+verify_jwt = false
+
+[functions.notion-oauth-exchange]
+verify_jwt = false
+
+[functions.notion-oauth-status]
+verify_jwt = false
+
+[functions.notion-oauth-disconnect]
+verify_jwt = false
+
+[functions.notion-oauth-redirect]
+verify_jwt = false
+
+[functions.notion-token-set]
+verify_jwt = false
+
+[functions.notion-datasource-list]
+verify_jwt = false
+
+[functions.notion-datasource-get]
 verify_jwt = false

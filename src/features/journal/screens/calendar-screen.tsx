@@ -48,6 +48,7 @@ import {
   COVER_TOGGLE_ICON,
   DIARY_TOGGLE_ICON,
   habitIcon,
+  habitLabel,
 } from '@/features/journal/habit-icons';
 import { useMonthEntries } from '@/features/journal/use-month-entries';
 import { CaptureSheet } from '@/features/today/components/capture-sheet';
@@ -675,12 +676,13 @@ export function CalendarScreen() {
               {habitNames.map((name) => {
                 const on = viewMode.habits === 'all' || viewMode.habits.includes(name);
                 const Icon = habitIcon(name);
+                const label = habitLabel(name);
                 const chipColor = on ? theme.accent : theme.textSecondary;
                 return (
                   <Pressable
                     key={name}
                     accessibilityRole="switch"
-                    accessibilityLabel={`${name} をカレンダーに表示`}
+                    accessibilityLabel={`${label} をカレンダーに表示`}
                     accessibilityState={{ checked: on }}
                     onPress={() => toggleHabitInMode(name)}
                     style={[
@@ -689,7 +691,7 @@ export function CalendarScreen() {
                     ]}>
                     <Icon size={14} color={chipColor} strokeWidth={1.8} />
                     <ThemedText type="small" style={{ color: chipColor }}>
-                      {name}
+                      {label}
                     </ThemedText>
                   </Pressable>
                 );

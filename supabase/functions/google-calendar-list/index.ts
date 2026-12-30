@@ -4,6 +4,7 @@
 // the access_token isn't worth the storage round-trip.
 
 import { handleOptions, json } from '../_shared/cors.ts';
+import { resolveUserId } from '../_shared/auth.ts';
 import {
   GoogleError,
   OAuthStoreError,
@@ -36,7 +37,8 @@ Deno.serve(async (req) => {
   const calendarId = body.calendarId ?? 'primary';
 
   try {
-    const row = await getStoredOAuth();
+    const userId = await resolveUserId(req);
+    const row = await getStoredOAuth(userId);
     if (!row) return json({ error: 'Google Calendar is not connected' }, 401);
 
     const { accessToken } = await refreshAccessToken({

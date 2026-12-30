@@ -9,6 +9,7 @@ import { BottomTabInset, Palettes, Spacing } from '@/constants/theme';
 import { usePalette } from '@/features/settings/palette-context';
 import { GoogleSection } from '@/features/calendar/components/google-section';
 import { ReminderSection } from '@/features/notifications/components/reminder-section';
+import { NotionSection } from '@/features/notion/components/notion-section';
 import {
   clearCustomPrompt,
   loadCustomPrompt,
@@ -88,6 +89,8 @@ export function SettingsScreen() {
         </View>
 
         <ReminderSection />
+
+        <NotionSection />
 
         <GoogleSection />
 

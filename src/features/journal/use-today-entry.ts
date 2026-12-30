@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { notionPageToSnapshot } from '@/features/notion/mapping';
+import { dailyPropertyNames, loadNotionMapping } from '@/features/notion/mapping-config';
 import type { TodayEntrySnapshot } from '@/features/notion/types';
 import { invokeNotionTodayGet } from '@/lib/supabase';
 
@@ -14,7 +15,12 @@ export function useTodayEntry(date: string, options: UseTodayEntryOptions = {}) 
     queryKey: ['journal', 'today', date],
     queryFn: async () => {
       const { page, bodyMarkdown } = await invokeNotionTodayGet({ date });
-      return notionPageToSnapshot(page, bodyMarkdown, date);
+      return notionPageToSnapshot(
+        page,
+        bodyMarkdown,
+        date,
+        dailyPropertyNames(await loadNotionMapping()),
+      );
     },
     enabled: options.enabled ?? true,
   });

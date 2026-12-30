@@ -1,6 +1,7 @@
 import { FEELINGS, type Feeling } from '@/features/journal/draft';
 import type { MonthEntryIcon } from '@/lib/supabase';
 
+import type { DailyPropertyNameMap } from './mapping-config';
 import {
   PROPERTY_NAMES,
   type NotionIcon,
@@ -60,16 +61,19 @@ export function emptySnapshot(date: string): TodayEntrySnapshot {
 /**
  * Convert a Notion page (its properties + accumulated body markdown) to the
  * app-side snapshot. Returns an empty snapshot if `page` is null.
+ * `names` lets a user-configured mapping override the legacy hardcoded
+ * property names (see `dailyPropertyNames` in mapping-config.ts).
  */
 export function notionPageToSnapshot(
   page: NotionPage | null,
   bodyMarkdown: string,
   date: string,
+  names: DailyPropertyNameMap = PROPERTY_NAMES,
 ): TodayEntrySnapshot {
   if (!page) return emptySnapshot(date);
 
   const props = page.properties;
-  const feelingProp = props[PROPERTY_NAMES.feeling];
+  const feelingProp = props[names.feeling];
   const feelingName = feelingProp?.type === 'select' ? feelingProp.select?.name : undefined;
   const feelingColor =
     feelingProp?.type === 'select' ? feelingProp.select?.color ?? null : null;
@@ -89,15 +93,15 @@ export function notionPageToSnapshot(
     feeling: isFeeling(feelingName) ? feelingName : null,
     feelingColor: isFeeling(feelingName) ? feelingColor : null,
     icon: extractIcon(page.icon),
-    diary: readText(PROPERTY_NAMES.diary),
+    diary: readText(names.diary),
     habits: {
-      output: readCheckbox(PROPERTY_NAMES.output),
-      book: readCheckbox(PROPERTY_NAMES.book),
-      design: readCheckbox(PROPERTY_NAMES.design),
-      english: readCheckbox(PROPERTY_NAMES.english),
-      exercise: readCheckbox(PROPERTY_NAMES.exercise),
+      output: readCheckbox(names.output),
+      book: readCheckbox(names.book),
+      design: readCheckbox(names.design),
+      english: readCheckbox(names.english),
+      exercise: readCheckbox(names.exercise),
     },
-    tracked: readText(PROPERTY_NAMES.tracked),
+    tracked: readText(names.tracked),
     bodyMarkdown,
     coverUrl: extractCoverUrl(page),
   };
@@ -117,8 +121,11 @@ function richTextPayload(text: string): { rich_text: { text: { content: string }
  * summarize, which must not clobber feeling/habits that may have
  * changed elsewhere since the snapshot was loaded.
  */
-export function diaryOnlyNotionUpdate(diary: string): NotionUpdatePayload {
-  return { properties: { [PROPERTY_NAMES.diary]: richTextPayload(diary) } };
+export function diaryOnlyNotionUpdate(
+  diary: string,
+  names: DailyPropertyNameMap = PROPERTY_NAMES,
+): NotionUpdatePayload {
+  return { properties: { [names.diary]: richTextPayload(diary) } };
 }
 
 /** Property payload that updates only the feeling (きろく quick state). */
@@ -150,18 +157,21 @@ export function habitsOnlyNotionUpdate(
  * Note: `Tracked` is omitted because it is populated externally by Toggl
  * and treated as read-only by this app.
  */
-export function snapshotToNotionUpdate(snap: TodayEntrySnapshot): NotionUpdatePayload {
+export function snapshotToNotionUpdate(
+  snap: TodayEntrySnapshot,
+  names: DailyPropertyNameMap = PROPERTY_NAMES,
+): NotionUpdatePayload {
   return {
     properties: {
-      [PROPERTY_NAMES.feeling]: snap.feeling
+      [names.feeling]: snap.feeling
         ? { select: { name: snap.feeling } }
         : { select: null },
-      [PROPERTY_NAMES.diary]: richTextPayload(snap.diary),
-      [PROPERTY_NAMES.output]: { checkbox: snap.habits.output },
-      [PROPERTY_NAMES.book]: { checkbox: snap.habits.book },
-      [PROPERTY_NAMES.design]: { checkbox: snap.habits.design },
-      [PROPERTY_NAMES.english]: { checkbox: snap.habits.english },
-      [PROPERTY_NAMES.exercise]: { checkbox: snap.habits.exercise },
+      [names.diary]: richTextPayload(snap.diary),
+      [names.output]: { checkbox: snap.habits.output },
+      [names.book]: { checkbox: snap.habits.book },
+      [names.design]: { checkbox: snap.habits.design },
+      [names.english]: { checkbox: snap.habits.english },
+      [names.exercise]: { checkbox: snap.habits.exercise },
       // Tracked: intentionally omitted (Toggl-managed)
     },
   };

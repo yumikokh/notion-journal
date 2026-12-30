@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { loadNotionMapping } from '@/features/notion/mapping-config';
 import { invokeNotionWeeklyGet, invokeNotionWeeklySave } from '@/lib/supabase';
 
 import { formatWeekLabel, type WeekRange } from './week-range';
@@ -9,6 +10,7 @@ import {
   weeklyAnalysisToReflectionFields,
 } from './weekly-analysis-notion';
 import {
+  REFLECTION_PROPERTY_NAMES,
   notionPageToWeeklyReflection,
   reflectionToNotionUpdate,
   type WeeklyReflection,
@@ -39,14 +41,17 @@ export function useSaveWeeklyAnalysis(range: WeekRange) {
       });
       // `bodyMarkdown` is optional on the response type only so the client
       // keeps working against an older `notion-weekly-get` deployment.
+      const mapping = await loadNotionMapping();
+      const names = mapping.reflection?.properties ?? REFLECTION_PROPERTY_NAMES;
       const existing = notionPageToWeeklyReflection(
         page,
         range.start,
         range.end,
         existingBody ?? '',
+        names,
       );
       const next: WeeklyReflection = { ...existing, ...weeklyAnalysisToReflectionFields(analysis) };
-      const { properties } = reflectionToNotionUpdate(next);
+      const { properties } = reflectionToNotionUpdate(next, names);
       const bodyMarkdown = weeklyAnalysisToMarkdown(analysis, dailyCount, calendarEventCount);
 
       const { notionPageId } = await invokeNotionWeeklySave({

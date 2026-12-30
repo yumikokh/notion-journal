@@ -7,11 +7,13 @@
 //     name?: string,                 // page title on create (e.g. "5/26 - 6/1")
 //     properties: { ... },           // reflection rich_text fields
 //     bodyMarkdown?: string,         // optional: replace the page body (AI analysis, #16)
+//     config?: { ... },              // per-request Notion mapping config
 //   }
 //
 // Behaviour:
 //   - On create: Name (from `name`, falling back to the date), Date, and
-//     Type = "Weekly" are set alongside the supplied reflection properties.
+//     Type = weeklyType are set alongside the supplied reflection properties.
+//     Identity property names come from `resolveReflectionConfig`.
 //   - On update: only the supplied `properties` are touched — Name/Date/Type
 //     are left as the user set them.
 //   - When `bodyMarkdown` is present, the page body is replaced with it after
@@ -19,11 +21,9 @@
 //     omitted by the plain reflection save, which has no body.
 
 import { handleOptions, json } from '../_shared/cors.ts';
+import { NOTION_NOT_CONNECTED_ERROR, resolveNotionAuth } from '../_shared/notion-connection.ts';
+import { resolveReflectionConfig, type RequestNotionConfig } from '../_shared/notion-config.ts';
 import { NotionClient, NotionError } from '../_shared/notion.ts';
-
-const NOTION_TOKEN = Deno.env.get('NOTION_TOKEN');
-const REFLECTION_DATA_SOURCE_ID =
-  Deno.env.get('NOTION_REFLECTION_DB_ID') ?? '13954c37-a54c-81dd-99a8-000be2d63f12';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -33,6 +33,7 @@ type SaveRequest = {
   name?: string;
   properties: Record<string, unknown>;
   bodyMarkdown?: string;
+  config?: RequestNotionConfig;
 };
 
 type PageResponse = { id: string };
@@ -42,7 +43,9 @@ Deno.serve(async (req) => {
   if (cors) return cors;
 
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
-  if (!NOTION_TOKEN) return json({ error: 'NOTION_TOKEN env not set' }, 500);
+
+  const auth = await resolveNotionAuth(req);
+  if (!auth) return json({ error: NOTION_NOT_CONNECTED_ERROR }, 401);
 
   const body = (await req.json().catch(() => null)) as SaveRequest | null;
   if (!body || typeof body.date !== 'string' || !DATE_RE.test(body.date)) {
@@ -52,7 +55,8 @@ Deno.serve(async (req) => {
     return json({ error: 'properties is required' }, 400);
   }
 
-  const notion = new NotionClient(NOTION_TOKEN);
+  const reflection = resolveReflectionConfig(body.config);
+  const notion = new NotionClient(auth.token);
 
   try {
     let pageId = body.notionPageId;
@@ -62,11 +66,14 @@ Deno.serve(async (req) => {
       const title = body.name?.trim() || body.date;
       const props: Record<string, unknown> = {
         ...body.properties,
-        Name: { title: [{ text: { content: title } }] },
-        Date: { date: { start: body.date } },
-        Type: { select: { name: 'Weekly' } },
+        [reflection.properties.name]: { title: [{ text: { content: title } }] },
+        [reflection.properties.date]: { date: { start: body.date } },
+        [reflection.properties.type]: { select: { name: reflection.weeklyType } },
       };
-      const created = await notion.createPage<PageResponse>(REFLECTION_DATA_SOURCE_ID, props);
+      const created = await notion.createPage<PageResponse>(
+        reflection.dataSourceId,
+        props,
+      );
       pageId = created.id;
     } else {
       // UPDATE: reflection fields only; leave Name/Date/Type untouched.

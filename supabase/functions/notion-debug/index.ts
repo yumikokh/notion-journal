@@ -1,6 +1,7 @@
-// Diagnostic Edge Function: lists everything the NOTION_TOKEN
-// integration can see. Use to verify whether a given database has been
-// successfully shared with the integration.
+// Diagnostic Edge Function: lists everything the resolved Notion token
+// (per-user connection, falling back to the NOTION_TOKEN secret) can
+// see. Use to verify whether a given database has been successfully
+// shared with the integration.
 //
 // Returns: { integration: { name, id, ... }, accessible: [...] }
 //
@@ -8,8 +9,8 @@
 // the other functions.
 
 import { handleOptions, json } from '../_shared/cors.ts';
+import { NOTION_NOT_CONNECTED_ERROR, resolveNotionAuth } from '../_shared/notion-connection.ts';
 
-const NOTION_TOKEN = Deno.env.get('NOTION_TOKEN');
 const NOTION_VERSION = '2025-09-03';
 const NOTION_BASE = 'https://api.notion.com/v1';
 
@@ -35,10 +36,12 @@ function extractTitle(obj: Record<string, unknown>): string {
 Deno.serve(async (req) => {
   const cors = handleOptions(req);
   if (cors) return cors;
-  if (!NOTION_TOKEN) return json({ error: 'NOTION_TOKEN env not set' }, 500);
+
+  const auth = await resolveNotionAuth(req);
+  if (!auth) return json({ error: NOTION_NOT_CONNECTED_ERROR }, 401);
 
   const headers = {
-    Authorization: `Bearer ${NOTION_TOKEN}`,
+    Authorization: `Bearer ${auth.token}`,
     'Notion-Version': NOTION_VERSION,
     'Content-Type': 'application/json',
   };

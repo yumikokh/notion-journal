@@ -24,6 +24,7 @@
     "expo-linking": "~56.0.15",
     "expo-notifications": "~56.0.19",
     "expo-router": "~56.2.13",
+    "expo-secure-store": "~56.0.4",
     "expo-splash-screen": "~56.0.12",
     "expo-status-bar": "~56.0.4",
     "expo-symbols": "~56.0.6",
@@ -76,8 +77,8 @@
     ],
     "testPathIgnorePatterns": [
       "/node_modules/",
-      "/.claude/worktrees/",
-      "/ios/"
+      "<rootDir>/.claude/worktrees/",
+      "<rootDir>/ios/"
     ]
   },
   "private": true

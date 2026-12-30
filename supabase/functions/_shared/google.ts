@@ -3,6 +3,8 @@
 // in `public.google_oauth` (one row) and exchanges it for short-lived
 // access tokens on demand.
 
+import { adminHeaders, readSupabaseAdminEnv } from './supabase-admin.ts';
+
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
 const CALENDAR_BASE = 'https://www.googleapis.com/calendar/v3';
@@ -177,7 +179,12 @@ export async function listCalendarEvents(args: {
   return events;
 }
 
-// --- Single-row token store backed by `public.google_oauth` -------------
+// --- Token store ---------------------------------------------------------
+//
+// Per-user rows live in `public.google_connections` (keyed by the anonymous
+// Supabase Auth user). The legacy singleton `public.google_oauth` (id = 1)
+// remains as a read fallback so the original single-user deployment keeps
+// working; writes always target the caller's own row when a user is known.
 
 export type OAuthRow = {
   refresh_token: string;
@@ -185,62 +192,61 @@ export type OAuthRow = {
   connected_at: string;
 };
 
-function readSupabaseAdminEnv(): { url: string; serviceRoleKey: string } {
-  const url = Deno.env.get('SUPABASE_URL');
-  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-  if (!url || !serviceRoleKey) {
-    throw new Error('SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set');
-  }
-  return { url, serviceRoleKey };
-}
-
-function adminHeaders(extra: Record<string, string> = {}): Record<string, string> {
-  const { serviceRoleKey } = readSupabaseAdminEnv();
-  return {
-    apikey: serviceRoleKey,
-    Authorization: `Bearer ${serviceRoleKey}`,
-    'Content-Type': 'application/json',
-    ...extra,
-  };
-}
-
 export class OAuthStoreError extends Error {
   constructor(op: string, status: number, detail: string) {
-    super(`google_oauth ${op} failed (${status}): ${detail}`);
+    super(`google oauth store ${op} failed (${status}): ${detail}`);
   }
 }
 
-export async function getStoredOAuth(): Promise<OAuthRow | null> {
+async function selectRows(pathAndQuery: string): Promise<OAuthRow[]> {
   const { url } = readSupabaseAdminEnv();
-  const res = await fetch(`${url}/rest/v1/google_oauth?id=eq.1&select=*`, {
+  const res = await fetch(`${url}/rest/v1/${pathAndQuery}`, {
     headers: adminHeaders(),
   });
   if (!res.ok) throw new OAuthStoreError('select', res.status, await res.text());
-  const rows = (await res.json()) as OAuthRow[];
-  return rows[0] ?? null;
+  return (await res.json()) as OAuthRow[];
+}
+
+export async function getStoredOAuth(userId: string | null): Promise<OAuthRow | null> {
+  if (userId) {
+    const rows = await selectRows(
+      `google_connections?user_id=eq.${encodeURIComponent(userId)}&select=*`,
+    );
+    if (rows[0]) return rows[0];
+  }
+  const legacy = await selectRows('google_oauth?id=eq.1&select=*');
+  return legacy[0] ?? null;
 }
 
 export async function upsertStoredOAuth(input: {
+  userId: string | null;
   refreshToken: string;
   scope: string;
 }): Promise<void> {
   const { url } = readSupabaseAdminEnv();
-  const res = await fetch(`${url}/rest/v1/google_oauth`, {
+  const target = input.userId
+    ? {
+        path: 'google_connections',
+        row: { user_id: input.userId, refresh_token: input.refreshToken, scope: input.scope },
+      }
+    : {
+        path: 'google_oauth',
+        row: { id: 1, refresh_token: input.refreshToken, scope: input.scope },
+      };
+  const res = await fetch(`${url}/rest/v1/${target.path}`, {
     method: 'POST',
     headers: adminHeaders({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
-    body: JSON.stringify({
-      id: 1,
-      refresh_token: input.refreshToken,
-      scope: input.scope,
-      connected_at: new Date().toISOString(),
-    }),
+    body: JSON.stringify({ ...target.row, connected_at: new Date().toISOString() }),
   });
   if (!res.ok) throw new OAuthStoreError('upsert', res.status, await res.text());
 }
 
-export async function deleteStoredOAuth(): Promise<void> {
+export async function deleteStoredOAuth(userId: string | null): Promise<void> {
   const { url } = readSupabaseAdminEnv();
-  const res = await fetch(`${url}/rest/v1/google_oauth?id=eq.1`, {
+  const target = userId
+    ? `google_connections?user_id=eq.${encodeURIComponent(userId)}`
+    : 'google_oauth?id=eq.1';
+  const res = await fetch(`${url}/rest/v1/${target}`, {
     method: 'DELETE',
     headers: adminHeaders({ Prefer: 'return=minimal' }),
   });

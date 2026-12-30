@@ -5,9 +5,8 @@
 // when the user wants to clear a previously-saved cover.
 
 import { handleOptions, json } from '../_shared/cors.ts';
+import { NOTION_NOT_CONNECTED_ERROR, resolveNotionAuth } from '../_shared/notion-connection.ts';
 import { NotionClient, NotionError } from '../_shared/notion.ts';
-
-const NOTION_TOKEN = Deno.env.get('NOTION_TOKEN');
 
 type Req = {
   notionPageId?: string;
@@ -17,14 +16,16 @@ Deno.serve(async (req) => {
   const cors = handleOptions(req);
   if (cors) return cors;
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
-  if (!NOTION_TOKEN) return json({ error: 'NOTION_TOKEN env not set' }, 500);
+
+  const auth = await resolveNotionAuth(req);
+  if (!auth) return json({ error: NOTION_NOT_CONNECTED_ERROR }, 401);
 
   const body = (await req.json().catch(() => null)) as Req | null;
   if (!body?.notionPageId) {
     return json({ error: 'notionPageId is required' }, 400);
   }
 
-  const notion = new NotionClient(NOTION_TOKEN);
+  const notion = new NotionClient(auth.token);
 
   try {
     await notion.setPageCover(body.notionPageId, null);

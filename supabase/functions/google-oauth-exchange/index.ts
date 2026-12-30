@@ -1,8 +1,11 @@
 // Exchange a Google OAuth 2.0 authorization code (PKCE) for tokens and
-// persist the refresh_token in `public.google_oauth`. The access_token
-// is discarded — `google-calendar-list` refreshes on demand.
+// persist the refresh_token per user (`public.google_connections`, or
+// the legacy `public.google_oauth` singleton when no user is known).
+// The access_token is discarded — `google-calendar-list` refreshes on
+// demand.
 
 import { handleOptions, json } from '../_shared/cors.ts';
+import { resolveUserId } from '../_shared/auth.ts';
 import {
   exchangeAuthorizationCode,
   GoogleError,
@@ -36,6 +39,7 @@ Deno.serve(async (req) => {
   }
 
   try {
+    const userId = await resolveUserId(req);
     const tokens = await exchangeAuthorizationCode({
       env,
       code: body.code,
@@ -43,6 +47,7 @@ Deno.serve(async (req) => {
       redirectUri: body.redirectUri,
     });
     await upsertStoredOAuth({
+      userId,
       refreshToken: tokens.refreshToken,
       scope: tokens.scope,
     });
