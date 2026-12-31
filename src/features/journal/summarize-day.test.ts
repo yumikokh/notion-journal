@@ -23,6 +23,33 @@ it('keeps events apart from what the user wrote', () => {
   );
 });
 
+it('mentions the calendar only on a day that has events', async () => {
+  await summarizeDay('散歩した', { calendarContext: ' \n' });
+  await summarizeDay('散歩した', { calendarContext: '- 終日 休み' });
+  const [without, withEvents] = ask.mock.calls.map(([instructions]) => instructions);
+  expect(without).not.toMatch(/カレンダー|予定/);
+  expect(withEvents.startsWith(without)).toBe(true);
+  expect(withEvents).toMatch('## カレンダー');
+});
+
+it('leaves out post times, but not times the user wrote about', async () => {
+  await summarizeDay('09:00 (^^) 散歩\n**21:30** 7:00に起きたい', { calendarContext: '- 10:00–11:00 歯医者' });
+  expect(ask.mock.calls[0][1]).toBe(
+    '# 本文\n\n(^^) 散歩\n7:00に起きたい\n\n# その日の予定\n\n- 10:00–11:00 歯医者',
+  );
+});
+
+it('puts sentences that come apart back into one paragraph', async () => {
+  ask.mockResolvedValue('散歩した。\n\n本を読んだ。');
+  await expect(summarizeDay('x')).resolves.toBe('散歩した。本を読んだ。');
+  await expect(summarizeDay('x', { instructions: '1行ずつ' })).resolves.toBe('散歩した。\n\n本を読んだ。');
+});
+
+it('gives the text as it is to instructions of the user', async () => {
+  await summarizeDay('09:00 散歩', { instructions: '時刻つきで' });
+  expect(ask).toHaveBeenCalledWith('時刻つきで', '09:00 散歩');
+});
+
 it('uses the instructions of the user in place of the standard ones', async () => {
   await summarizeDay('散歩した');
   await summarizeDay('散歩した', { instructions: null });
