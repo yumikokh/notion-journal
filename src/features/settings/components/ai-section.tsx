@@ -3,11 +3,13 @@ import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
+import { AutoSummaryCard } from '@/features/auto-summary/components/auto-summary-card';
 import {
   clearCustomPrompt,
   loadCustomPrompt,
   saveCustomPrompt,
 } from '@/features/settings/prompt-storage';
+import { useJournalFeatures } from '@/features/storage/use-journal-home';
 import { useTheme } from '@/hooks/use-theme';
 import { useAiAvailability } from '@/lib/on-device-ai';
 
@@ -33,6 +35,7 @@ export function AiSection() {
 /** How the day should be summarized, for people who want their own wording. */
 function SummaryPromptSection() {
   const theme = useTheme();
+  const hasDiary = useJournalFeatures().diary;
   const [prompt, setPrompt] = useState('');
   const [loaded, setLoaded] = useState<string>(''); // last persisted value
 
@@ -70,10 +73,11 @@ function SummaryPromptSection() {
   return (
     <View style={styles.section}>
       <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionLabel}>
-        1日のまとめ方
+        1日のまとめ
       </ThemedText>
+      {hasDiary && <AutoSummaryCard />}
       <ThemedText type="small" themeColor="textSecondary">
-        カレンダーの日の画面で「まとめる」を押したときの、AIへの指示です。空欄なら標準の指示を使います。処理はこのiPhoneの中だけで行います。
+        AIへの指示です。カレンダーの日の画面で「まとめる」を押したときも、自動のときも使います。空欄なら標準の指示を使います。処理はこのiPhoneの中だけで行います。
       </ThemedText>
 
       <TextInput

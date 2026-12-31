@@ -19,12 +19,20 @@ import {
   withDaily,
   withReflection,
 } from './session';
-import { loadCredentials, resetCredentialsCache } from './token-store';
+import { allowReadingWhileLocked, loadCredentials, resetCredentialsCache } from './token-store';
 
 const mockKeychain = new Map<string, string>();
+/** Like the real one: when an item can be read is settled when it is first added. */
+const mockAccessible = new Map<string, string>();
 jest.mock('expo-secure-store', () => ({
+  AFTER_FIRST_UNLOCK: 'after first unlock',
   getItemAsync: async (key: string) => mockKeychain.get(key) ?? null,
-  setItemAsync: async (key: string, value: string) => void mockKeychain.set(key, value),
+  setItemAsync: async (key: string, value: string, options?: { keychainAccessible?: string }) => {
+    if (!mockKeychain.has(key)) {
+      mockAccessible.set(key, options?.keychainAccessible ?? 'when unlocked');
+    }
+    mockKeychain.set(key, value);
+  },
   deleteItemAsync: async (key: string) => void mockKeychain.delete(key),
 }));
 jest.mock('@/lib/supabase', () => ({ invokeNotionOAuthToken: jest.fn() }));
@@ -53,6 +61,18 @@ describe('connecting', () => {
       workspaceName: 'テスト用ワークスペース',
     });
     expect(JSON.stringify(await AsyncStorage.getAllKeys())).not.toContain('credentials');
+  });
+
+  it('can make a token saved by an older version readable while the phone is locked', async () => {
+    await connectWithToken('secret-ok');
+    const [key] = mockKeychain.keys();
+    expect(mockAccessible.get(key)).toBe('after first unlock');
+
+    mockAccessible.set(key, 'when unlocked');
+    await allowReadingWhileLocked();
+    expect(mockAccessible.get(key)).toBe('after first unlock');
+    resetCredentialsCache();
+    expect(await loadCredentials()).toMatchObject({ accessToken: 'secret-ok' });
   });
 
   it('does not keep a token Notion refuses', async () => {

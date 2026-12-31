@@ -12,7 +12,12 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.yumikokh.notion-journal",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIBackgroundModes": ["fetch", "processing"],
+        "BGTaskSchedulerPermittedIdentifiers": [
+          "com.yumikokh.nikki.refresh",
+          "com.yumikokh.nikki.processing"
+        ]
       }
     },
     "android": {
@@ -27,6 +32,7 @@
     "plugins": [
       "./plugins/with-pod-deployment-target",
       "./plugins/with-scene-delegate",
+      "./plugins/with-background-start",
       "expo-router",
       "expo-image",
       [

@@ -11,7 +11,7 @@ import { useOutbox } from '@/features/outbox/instance';
 import type { DayOperation, Operation, PostOperation } from '@/features/outbox/outbox';
 import { currentStore } from '@/features/storage/current-store';
 import { useJournalHome } from '@/features/storage/use-journal-home';
-import { bodyHasPost, parseBody, type Post } from '@/features/today/post';
+import { bodyHasPost, parseBody, postsToText, type Post } from '@/features/today/post';
 import { queryKeys } from '@/lib/query-keys';
 
 /** A post as the timeline shows it. */
@@ -62,6 +62,11 @@ export function mergeDay(
     ],
     rest: parsed.rest,
   };
+}
+
+/** All text of a day, which is what its summary is made from. */
+export function dayText({ posts, rest }: Pick<DayView, 'posts' | 'rest'>): string {
+  return [postsToText(posts), rest].filter((text) => text.trim() !== '').join('\n\n');
 }
 
 /** Everything the app knows about one day, including unsent writes. */

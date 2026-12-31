@@ -15,6 +15,7 @@
 - Google Calendar API (OAuth 2.0) + iCal フィード取得
 - Apple Foundation Models（iPhone 内の AI。1日のまとめと週のふりかえりの下書き。どちらも任意）。自作の Expo モジュール `modules/on-device-ai` から呼ぶ
 - expo-notifications（リマインダー）
+- BGTaskScheduler（毎日の自動まとめ）。自作の Expo モジュール `modules/background-run` から呼ぶ。シミュレータでは動かないので実機で確かめる
 - ウィジェット: WidgetKit (Swift) ※後フェーズ。`@bacons/apple-targets` 等で App Extension として追加
 
 ## Commands

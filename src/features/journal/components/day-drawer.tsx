@@ -20,14 +20,13 @@ import { Spacing } from '@/constants/theme';
 import { buildDayCalendarContext } from '@/features/calendar/calendar-context';
 import { useDayEvents } from '@/features/calendar/use-day-events';
 import { isFeeling } from '@/features/journal/feelings';
-import { useDay, useDoneTasks } from '@/features/journal/use-day';
+import { dayText, useDay, useDoneTasks } from '@/features/journal/use-day';
 import { describeError } from '@/features/notion/describe-error';
 import { useHabits, useJournalFeatures, useJournalHome } from '@/features/storage/use-journal-home';
 import { outbox } from '@/features/outbox/instance';
 import { Composer } from '@/features/today/components/composer';
 import { DoneTaskList } from '@/features/today/components/done-tasks';
 import { Timeline } from '@/features/today/components/timeline';
-import { postsToText } from '@/features/today/post';
 import { buildTimeline } from '@/features/today/timeline';
 import { usePost } from '@/features/today/use-post';
 import { useSummarizeDay } from '@/features/today/use-summarize-day';
@@ -82,7 +81,7 @@ export function DayDrawerContent({ date, onClose }: { date: string; onClose: () 
   const canSummarize = useAiAvailability() === 'available';
   const [adding, setAdding] = useState(false);
 
-  const written = [postsToText(posts), rest].filter((text) => text.trim() !== '').join('\n\n');
+  const written = dayText({ posts, rest });
   const runSummary = () => {
     const run = () =>
       summarize.mutate({

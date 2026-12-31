@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { nextDateKey, parseDateKey } from '@/lib/date';
 import { invokeGoogleCalendarList, type CalendarEvent } from '@/lib/supabase';
 
-import { useGoogleConnection } from './use-google-connection';
+import { isGoogleConnected, useGoogleConnection } from './use-google-connection';
 
 /**
  * Build the [00:00 of `startKey`, 00:00 after `endKey`) local-time range as
@@ -19,6 +19,15 @@ export function buildRangeIso(
   };
 }
 
+async function fetchEvents(startKey: string, endKey: string): Promise<CalendarEvent[]> {
+  return (await invokeGoogleCalendarList(buildRangeIso(startKey, endKey))).events;
+}
+
+/** One day's events outside of React; none when no calendar is connected. */
+export async function readDayEvents(dateKey: string): Promise<CalendarEvent[]> {
+  return (await isGoogleConnected()) ? fetchEvents(dateKey, dateKey) : [];
+}
+
 /**
  * Calendar events from `startKey` through `endKey`. Gated on Google Calendar
  * being connected — until then no requests fire. Cached per range, so
@@ -29,7 +38,7 @@ export function useRangeEvents(startKey: string, endKey: string, enabled = true)
   const connected = status.data?.connected === true;
   const query = useQuery<CalendarEvent[]>({
     queryKey: ['events', startKey, endKey],
-    queryFn: async () => (await invokeGoogleCalendarList(buildRangeIso(startKey, endKey))).events,
+    queryFn: () => fetchEvents(startKey, endKey),
     enabled: enabled && connected,
     staleTime: 1000 * 60 * 5,
     retry: 1,

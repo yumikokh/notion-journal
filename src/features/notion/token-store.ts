@@ -8,6 +8,14 @@ import * as SecureStore from 'expo-secure-store';
 
 const KEY = 'nikki.notion_credentials';
 
+/**
+ * Readable while the phone is locked (once it has been unlocked after a
+ * restart): the daily summary is usually written at night.
+ */
+const OPTIONS: SecureStore.SecureStoreOptions = {
+  keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
+};
+
 export type NotionCredentials = {
   /** 'oauth' = signed in through Notion; 'internal' = pasted integration token. */
   authType: 'oauth' | 'internal';
@@ -53,8 +61,19 @@ export async function loadCredentials(): Promise<NotionCredentials | null> {
 }
 
 export async function saveCredentials(credentials: NotionCredentials): Promise<void> {
-  await SecureStore.setItemAsync(KEY, JSON.stringify(credentials));
+  await SecureStore.setItemAsync(KEY, JSON.stringify(credentials), OPTIONS);
   publish(credentials);
+}
+
+/**
+ * Credentials saved before there was a daily summary can only be read while
+ * the phone is unlocked, and saving over them doesn't change that.
+ */
+export async function allowReadingWhileLocked(): Promise<void> {
+  const credentials = await loadCredentials();
+  if (!credentials) return;
+  await SecureStore.deleteItemAsync(KEY);
+  await SecureStore.setItemAsync(KEY, JSON.stringify(credentials), OPTIONS);
 }
 
 export async function clearCredentials(): Promise<void> {

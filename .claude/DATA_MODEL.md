@@ -15,12 +15,13 @@
 | デイリー / ふりかえり / タスク（Notion に置く人） | **Notion** | source of truth |
 | デイリー / ふりかえり / 習慣の一覧（端末に置く人） | 端末: **expo-sqlite** `nikki.db`、写真は `Documents/covers/` | source of truth。iPhone のバックアップに含まれる。アプリを消すと消える |
 | 日記の置き場所 | 端末: **AsyncStorage** `nikki.journal_home` | `device` / `notion`。なければ `notion` |
-| Notion のトークン | 端末: **expo-secure-store**（Keychain） | 本人の端末だけ。`src/features/notion/token-store.ts` |
+| Notion のトークン | 端末: **expo-secure-store**（Keychain） | 本人の端末だけ。自動のまとめは画面のロック中に動くことが多いので、再起動後に一度ロックを外せば読める設定にする。`src/features/notion/token-store.ts` |
 | 未送信の書き込み | 端末: **AsyncStorage** `nikki.outbox` | 届いたことを確かめてから消す。`src/features/outbox/` |
 | 書きかけのふりかえり | 端末: **AsyncStorage** `nikki.reflection-draft.<週の月曜>` | 保存前の下書き |
+| 自動でまとめた記録（直近7日） | 端末: **AsyncStorage** `nikki.auto_summary_log` | 元にした本文と、書いた DIARY。本人が直したかどうかを見分けるため。`src/features/auto-summary/` |
 | DB選択と列の対応づけ | 端末: **AsyncStorage** `notion-journal.notion_mapping` | `src/features/notion/mapping-config.ts` |
 | 取得結果 | 端末: **TanStack Query 永続キャッシュ** | 再表示の高速化。消えてもよい |
-| アプリ設定（リマインダー、配色、まとめ方の指示） | 端末: **AsyncStorage** | ローカル専用 |
+| アプリ設定（リマインダー、配色、まとめ方の指示、自動でまとめる時刻） | 端末: **AsyncStorage** | ローカル専用 |
 | Google の refresh token | **Supabase** `google_connections` | カレンダー連携を使う人だけ。配布前に端末側へ移したい（PHASES.md） |
 | Supabase のセッショントークン | 端末: **expo-secure-store** | Google 連携を使う人だけ |
 

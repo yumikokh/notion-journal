@@ -15,6 +15,11 @@ import { GoogleOAuthCancelledError, runGoogleOAuthFlow } from './google-oauth-cl
 const STATUS_QUERY_KEY = ['google-oauth-status'] as const;
 const CONNECTED_FLAG_KEY = 'google_calendar_connected';
 
+/** The local hint, without asking the server. */
+export async function isGoogleConnected(): Promise<boolean> {
+  return isGoogleConfigured() && (await AsyncStorage.getItem(CONNECTED_FLAG_KEY)) === 'true';
+}
+
 /**
  * Source of truth for connection state is the server (`google-oauth-status`).
  * The AsyncStorage flag is an optimistic local hint used by widgets/

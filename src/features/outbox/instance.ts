@@ -8,6 +8,7 @@ import { AppState } from 'react-native';
 import { rescheduleFromCache } from '@/features/notifications/reschedule-from-cache';
 import { describeError } from '@/features/notion/describe-error';
 import { queryClient, retryFailedQueries } from '@/lib/query-client';
+import { queryKeys } from '@/lib/query-keys';
 
 import { classifyFailure, deliverOperation } from './deliver';
 import { Outbox, type OutboxState } from './outbox';
@@ -23,8 +24,14 @@ export const outbox = new Outbox({
     await deliverOperation(queryClient, operation);
     // Notion is reachable, so reads that failed can succeed now.
     void retryFailedQueries(queryClient);
-    // A day that just got its first entry no longer needs its reminder.
-    if (operation.kind !== 'reflection') void rescheduleFromCache(queryClient).catch(() => {});
+    // A day that just got its first entry no longer needs its reminder. In the
+    // background the month isn't loaded, and every day would look empty.
+    if (
+      operation.kind !== 'reflection' &&
+      queryClient.getQueryData(queryKeys.month(operation.date.slice(0, 7)))
+    ) {
+      void rescheduleFromCache(queryClient).catch(() => {});
+    }
   },
   classify: classifyFailure,
   describe: describeError,

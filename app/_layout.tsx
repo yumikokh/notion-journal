@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { useAutoSummary } from '@/features/auto-summary/use-auto-summary';
 import { useNotificationTap } from '@/features/notifications/use-notification-tap';
 import { useReminderSync } from '@/features/notifications/use-reminder-sync';
 import { useOutboxSync } from '@/features/outbox/instance';
@@ -49,6 +50,7 @@ function BackgroundWork() {
   useOutboxSync();
   useReminderSync();
   useNotificationTap();
+  useAutoSummary();
 
   const pathname = usePathname();
   useEffect(() => {
