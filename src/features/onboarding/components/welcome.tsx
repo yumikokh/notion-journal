@@ -9,6 +9,7 @@ import {
   NotionOAuthCancelledError,
   useNotionConnection,
 } from '@/features/notion/use-notion-connection';
+import { useStartOnDevice } from '@/features/storage/use-device-journal';
 import { useTheme } from '@/hooks/use-theme';
 import { isNotionOAuthConfigured } from '@/lib/env';
 
@@ -18,13 +19,14 @@ import { describeError } from '@/features/notion/describe-error';
 const PROMISES = [
   '短く、何度でも書ける',
   '保存ボタンなし。電波がなくても書ける',
-  '記録はあなたのNotionに残る',
+  '記録はiPhoneか、自分のNotionに残る',
 ];
 
 /** First launch: what this is, and connecting Notion. */
 export function Welcome() {
   const theme = useTheme();
   const { connect } = useNotionConnection();
+  const start = useStartOnDevice();
   const [usingToken, setUsingToken] = useState(false);
   const canSignIn = isNotionOAuthConfigured();
 
@@ -58,8 +60,21 @@ export function Welcome() {
             接続できませんでした: {describeError(connect.error)}
           </ThemedText>
         )}
+        {start.error && (
+          <ThemedText type="small" style={{ color: theme.danger }} selectable>
+            はじめられませんでした: {describeError(start.error)}
+          </ThemedText>
+        )}
         <PillButton
-          label="Notionに接続"
+          label="このiPhoneではじめる"
+          busy={start.isPending}
+          disabled={connect.isPending}
+          onPress={() => start.mutate()}
+        />
+        <PillButton
+          variant="outlined"
+          label="Notionにつないではじめる"
+          disabled={start.isPending}
           busy={connect.isPending}
           onPress={() => (canSignIn ? connect.mutate() : setUsingToken(true))}
         />
@@ -75,7 +90,7 @@ export function Welcome() {
           </Pressable>
         )}
         <ThemedText style={styles.note} themeColor="textSecondary">
-          テンプレートを使うか、いまある日記のデータベースを選べます
+          iPhoneではじめても、あとからNotionへ移せます
         </ThemedText>
       </View>
     </View>

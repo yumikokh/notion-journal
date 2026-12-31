@@ -12,6 +12,9 @@ import { resetCredentialsCache } from '@/features/notion/token-store';
 import type { MonthEntry, TodayEntrySnapshot } from '@/features/notion/types';
 import { emptyWeeklyReflection, type WeeklyReflection } from '@/features/reflect/weekly-reflection';
 import { queryKeys } from '@/lib/query-keys';
+import type { DeviceStore } from '@/features/storage/device-store';
+import { resetJournalHomeCache, saveJournalHome } from '@/features/storage/home';
+import { memoryDevice } from '@/testing/memory-device';
 import { journalFixture, onDate, written } from '@/testing/journal-fixture';
 
 import { applyDayPatch, classifyFailure, deliverOperation } from './deliver';
@@ -24,6 +27,9 @@ jest.mock('expo-secure-store', () => ({
   deleteItemAsync: async (key: string) => void mockKeychain.delete(key),
 }));
 
+let mockDevice: DeviceStore;
+jest.mock('@/features/storage/device-db', () => ({ openDeviceStore: async () => mockDevice }));
+
 const DATE = '2026-06-10';
 const base = { id: 'op', createdAt: '', attempts: 1, error: null, rejected: false };
 
@@ -34,6 +40,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   resetCredentialsCache();
   resetNotionMappingCache();
+  resetJournalHomeCache();
   forgetKnownPages();
   fixture = journalFixture();
   globalThis.fetch = fixture.notion.fetch;
@@ -179,3 +186,52 @@ function emptyDay(): TodayEntrySnapshot {
     coverUrl: null,
   };
 }
+
+describe('when the journal is on this device', () => {
+  beforeEach(async () => {
+    mockDevice = (await memoryDevice()).device;
+    await saveJournalHome('device');
+  });
+
+  it('writes there and shows it, without touching Notion', async () => {
+    const before = fixture.notion.requests.length;
+    const post = { time: '10:00', feeling: null, text: 'a' };
+    await deliverOperation(queryClient, { ...base, kind: 'post', date: DATE, post });
+    await deliverOperation(queryClient, { ...base, attempts: 2, kind: 'post', date: DATE, post });
+    await deliverOperation(queryClient, {
+      ...base,
+      kind: 'day',
+      date: DATE,
+      patch: { feeling: '(^^)', habits: { 運動: true } },
+    });
+    expect(cachedDay()).toMatchObject({ feeling: '(^^)', storedPosts: [{ id: 'op', text: 'a' }] });
+    expect(cachedMonth()).toMatchObject([{ date: DATE, feeling: '(^^)', habits: { 運動: true } }]);
+    expect(fixture.notion.requests).toHaveLength(before);
+  });
+
+  it("marks the week's texts as outdated, so the reflection counts new posts", async () => {
+    // Read while the day only had a habit checked, before anything was written.
+    const key = queryKeys.bodies('2026-06-08', [DATE]);
+    queryClient.setQueryData(key, { [DATE]: '' });
+    const post = { time: '10:00', feeling: null, text: 'a' };
+    await deliverOperation(queryClient, { ...base, kind: 'post', date: DATE, post });
+    expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+  });
+
+  it('saves a reflection there, replacing an older summary', async () => {
+    const save = (summary: string): ReflectionOperation => ({
+      ...base,
+      kind: 'reflection',
+      weekStart: '2026-06-08',
+      weekEnd: '2026-06-14',
+      fields: { good: '歩いた' },
+      summary,
+    });
+    await deliverOperation(queryClient, save('1'));
+    await deliverOperation(queryClient, save('2'));
+    expect(queryClient.getQueryData(queryKeys.reflection('2026-06-08'))).toMatchObject({
+      good: '歩いた',
+      bodyMarkdown: '2',
+    });
+  });
+});

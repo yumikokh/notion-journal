@@ -6,7 +6,7 @@ import {
   type HabitRate,
   type TrendPoint,
 } from '@/features/insights/insights';
-import { useHabits } from '@/features/notion/use-notion-connection';
+import { useHabits } from '@/features/storage/use-journal-home';
 import { parseDateKey, toDateKey } from '@/lib/date';
 
 import { useWeekEntries } from './use-week-entries';

@@ -1,6 +1,6 @@
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
 
-import { useNotionMapping } from '@/features/notion/use-notion-connection';
+import { useJournalFeatures } from '@/features/storage/use-journal-home';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
@@ -10,7 +10,7 @@ import { useTheme } from '@/hooks/use-theme';
  */
 export default function AppTabs() {
   const colors = useTheme();
-  const hasReflections = Boolean(useNotionMapping()?.reflection);
+  const hasReflections = useJournalFeatures().reflectionFields !== null;
 
   return (
     <NativeTabs

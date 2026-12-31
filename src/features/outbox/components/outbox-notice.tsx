@@ -3,6 +3,7 @@ import { Alert, Pressable, StyleSheet } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
+import { useJournalHome } from '@/features/storage/use-journal-home';
 import { useTheme } from '@/hooks/use-theme';
 
 import { outbox, useOutbox } from '../instance';
@@ -19,15 +20,19 @@ function describe(operation: Operation): string {
   }
 }
 
-function askAboutRejected(rejected: Operation[]) {
+function askAboutRejected(rejected: Operation[], onDevice: boolean) {
   const details = rejected.map((op) => `・${describe(op)}\n${op.error ?? ''}`).join('\n');
   Alert.alert(
-    'Notionに受け付けられませんでした',
-    `データベースの列を変えた場合は、設定で対応づけを直してからもう一度送ってください。\n\n${details}`,
+    onDevice ? '保存できませんでした' : 'Notionに受け付けられませんでした',
+    `${
+      onDevice
+        ? 'iPhoneの空き容量を確かめて、もう一度お試しください。'
+        : 'データベースの列を変えた場合は、設定で対応づけを直してからもう一度送ってください。'
+    }\n\n${details}`,
     [
-      { text: 'もう一度送る', onPress: () => void outbox.flush({ retryAll: true }) },
+      { text: onDevice ? 'もう一度保存する' : 'もう一度送る', onPress: () => void outbox.flush({ retryAll: true }) },
       {
-        text: '送らずに消す',
+        text: onDevice ? '保存せずに消す' : '送らずに消す',
         style: 'destructive',
         onPress: () => rejected.forEach((op) => void outbox.discard(op.id)),
       },
@@ -43,19 +48,20 @@ function askAboutRejected(rejected: Operation[]) {
 export function OutboxNotice() {
   const theme = useTheme();
   const router = useRouter();
+  const onDevice = useJournalHome() === 'device';
   const { operations, needsReconnect } = useOutbox();
   const rejected = operations.filter((op) => op.rejected);
   if (!needsReconnect && rejected.length === 0) return null;
 
   return (
     <Pressable
-      onPress={() => (needsReconnect ? router.navigate('/settings') : askAboutRejected(rejected))}
+      onPress={() => (needsReconnect ? router.navigate('/settings') : askAboutRejected(rejected, onDevice))}
       accessibilityRole="button"
       style={[styles.notice, { backgroundColor: theme.accentSoft }]}>
       <ThemedText type="smallBold">
         {needsReconnect
           ? 'Notionとの接続が切れています'
-          : `Notionに届いていない記録が${rejected.length}件あります`}
+          : `${onDevice ? '保存できていない' : 'Notionに届いていない'}記録が${rejected.length}件あります`}
       </ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
         {needsReconnect

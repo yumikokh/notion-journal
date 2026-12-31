@@ -7,9 +7,9 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { useNotificationTap } from '@/features/notifications/use-notification-tap';
 import { useReminderSync } from '@/features/notifications/use-reminder-sync';
-import { useSetupState } from '@/features/notion/use-notion-connection';
 import { useOutboxSync } from '@/features/outbox/instance';
 import { PaletteProvider } from '@/features/settings/palette-context';
+import { useSetupState } from '@/features/storage/use-journal-home';
 import { persistOptions, queryClient, retryFailedQueries } from '@/lib/query-client';
 
 export default function RootLayout() {
@@ -28,6 +28,7 @@ export default function RootLayout() {
                   <Stack.Screen name="(tabs)" />
                   <Stack.Screen name="journal-list" />
                   <Stack.Screen name="design" />
+                  <Stack.Screen name="move-to-notion" />
                 </Stack.Protected>
                 <Stack.Protected guard={setup !== 'ready'}>
                   <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />

@@ -9,7 +9,7 @@ import { Spacing } from '@/constants/theme';
 import { useDayEvents } from '@/features/calendar/use-day-events';
 import { HabitChecks } from '@/features/journal/components/habit-checks';
 import { useDay, useDoneTasks } from '@/features/journal/use-day';
-import { useHabits, useNotionMapping } from '@/features/notion/use-notion-connection';
+import { useHabits, useJournalFeatures, useJournalHome } from '@/features/storage/use-journal-home';
 import { OutboxNotice } from '@/features/outbox/components/outbox-notice';
 import { outbox } from '@/features/outbox/instance';
 import { useTheme } from '@/hooks/use-theme';
@@ -33,7 +33,8 @@ export function TodayScreen() {
   const todayKey = useTodayKey();
   const scrollRef = useRef<ScrollView>(null);
 
-  const mapping = useNotionMapping();
+  const { feelings } = useJournalFeatures();
+  const home = useJournalHome();
   const habits = useHabits();
   const { entry, posts, query } = useDay(todayKey);
   const tasks = useDoneTasks(todayKey, entry.taskIds);
@@ -98,10 +99,12 @@ export function TodayScreen() {
           <DoneTasksBar tasks={tasks} />
 
           {timeline.length > 0 ? (
-            <Timeline items={timeline} />
+            <Timeline date={todayKey} items={timeline} />
           ) : query.error ? (
             <ThemedText type="small" themeColor="textSecondary">
-              Notionから読み込めませんでした。このまま書けます（つながったら送ります）。
+              {home === 'device'
+                ? '記録を読み込めませんでした。アプリを開き直してみてください。'
+                : 'Notionから読み込めませんでした。このまま書けます（つながったら送ります）。'}
             </ThemedText>
           ) : (
             !query.isLoading && (
@@ -114,7 +117,7 @@ export function TodayScreen() {
 
         <Animated.View style={composerStyle}>
           <Composer
-            showFeelings={Boolean(mapping?.daily?.properties.feeling)}
+            showFeelings={feelings}
             onSubmit={post}
           />
         </Animated.View>

@@ -160,6 +160,25 @@ export function appendPost(
   });
 }
 
+/** Notion takes at most this many blocks in one request. */
+const MAX_BLOCKS = 100;
+
+/** Append the posts a day's page doesn't have yet, in order. Safe to repeat. */
+export function appendMissingPosts(
+  client: NotionClient,
+  daily: DailyMapping,
+  date: string,
+  posts: Post[],
+): Promise<string> {
+  return withDayPage(client, daily, date, async (pageId) => {
+    const { markdown } = await client.getPageMarkdown(pageId);
+    const missing = posts.filter((post) => !bodyHasPost(markdown, post));
+    for (let i = 0; i < missing.length; i += MAX_BLOCKS) {
+      await client.appendBlocks(pageId, missing.slice(i, i + MAX_BLOCKS).map(postToBlock));
+    }
+  });
+}
+
 /** Write day-level fields; only the ones in the patch are touched. */
 export function updateDay(
   client: NotionClient,

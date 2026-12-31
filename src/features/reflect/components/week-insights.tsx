@@ -5,7 +5,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { FeelingTrendChart } from '@/features/insights/components/feeling-trend-chart';
 import { HabitRateChart } from '@/features/insights/components/habit-rate-chart';
-import { useNotionMapping } from '@/features/notion/use-notion-connection';
+import { useJournalFeatures } from '@/features/storage/use-journal-home';
 import { useTheme } from '@/hooks/use-theme';
 
 import { useWeekInsights } from '../use-week-insights';
@@ -24,7 +24,7 @@ type WeekInsightsProps = {
  */
 export function WeekInsights({ range, today }: WeekInsightsProps) {
   const { data, isLoading } = useWeekInsights(range, today);
-  const hasFeelings = useNotionMapping()?.daily?.properties.feeling != null;
+  const hasFeelings = useJournalFeatures().feelings;
 
   if (isLoading || data.recordedDays === 0) return null;
 

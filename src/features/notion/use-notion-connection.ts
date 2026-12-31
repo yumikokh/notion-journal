@@ -2,13 +2,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useSyncExternalStore } from 'react';
 
 import { outbox } from '@/features/outbox/instance';
+import { peekJournalHome } from '@/features/storage/home';
 
 import {
-  habitsOf,
   loadNotionMapping,
   peekNotionMapping,
   subscribeNotionMapping,
-  type HabitDef,
   type NotionMapping,
 } from './mapping-config';
 import { NotionOAuthCancelledError, runNotionOAuthFlow } from './notion-oauth-client';
@@ -36,23 +35,6 @@ export function useNotionMapping(): NotionMapping | undefined {
   return useSyncExternalStore(subscribeNotionMapping, peekNotionMapping);
 }
 
-/** Habits the user tracks — empty when their database has no checkboxes mapped. */
-export function useHabits(): HabitDef[] {
-  const mapping = useNotionMapping();
-  return habitsOf(mapping?.daily ?? null);
-}
-
-export type SetupState = 'loading' | 'connect' | 'choose-database' | 'ready';
-
-/** How far this device has been set up; drives onboarding vs. the app. */
-export function useSetupState(): SetupState {
-  const credentials = useNotionCredentials();
-  const mapping = useNotionMapping();
-  if (credentials === undefined || mapping === undefined) return 'loading';
-  if (credentials === null) return 'connect';
-  return mapping.daily ? 'ready' : 'choose-database';
-}
-
 /** Connect / disconnect actions. */
 export function useNotionConnection() {
   const queryClient = useQueryClient();
@@ -72,8 +54,11 @@ export function useNotionConnection() {
 
   const disconnect = useMutation({
     mutationFn: disconnectNotion,
-    // Another workspace's days must not show up after switching accounts.
-    onSuccess: () => queryClient.clear(),
+    onSuccess: () => {
+      // Another workspace's days must not show up after switching accounts.
+      // A journal on this device has nothing to do with it and stays on screen.
+      if (peekJournalHome() !== 'device') queryClient.clear();
+    },
   });
 
   return { connect, connectToken, disconnect };

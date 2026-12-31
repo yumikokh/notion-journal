@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 
 import { loadNotionMapping } from '@/features/notion/mapping-config';
 import type { MonthEntry } from '@/features/notion/types';
+import { loadJournalHome } from '@/features/storage/home';
 import { queryKeys } from '@/lib/query-keys';
 
 import { loadReminderSettings } from './reminder-prefs';
@@ -49,11 +50,16 @@ export async function rescheduleFromCache(
   qc: QueryClient,
   now: Date = new Date(),
 ): Promise<RescheduleResult> {
-  const [settings, mapping] = await Promise.all([loadReminderSettings(), loadNotionMapping()]);
+  const [settings, mapping, home] = await Promise.all([
+    loadReminderSettings(),
+    loadNotionMapping(),
+    loadJournalHome(),
+  ]);
+  const hasReflections = home === 'device' || mapping.reflection !== null;
   const recordedDates = collectRecordedDatesFromCache(qc, now, HORIZON_DAYS);
   return rescheduleReminders({
     // No reflections, nothing to be reminded of.
-    settings: { ...settings, weeklyEnabled: settings.weeklyEnabled && mapping.reflection !== null },
+    settings: { ...settings, weeklyEnabled: settings.weeklyEnabled && hasReflections },
     recordedDates,
     now,
   });

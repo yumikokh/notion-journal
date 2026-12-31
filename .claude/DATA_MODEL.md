@@ -1,14 +1,20 @@
 # データモデル
 
-**Notion がジャーナルデータの source of truth**。アプリは端末から Notion API を直接呼ぶ。
-端末に置くのは「本人の接続情報」「まだ届いていない書き込み」「読み取りキャッシュ」「設定」だけで、
+日記の置き場所は **Notion** か**この端末**のどちらか1つで、そこが source of truth。
+読み書きは `JournalStore`（`src/features/storage/journal-store.ts`）を通す。
+
+- Notion（`notion-store.ts`）: 端末から Notion API を直接呼ぶ。端末には接続情報・未送信の書き込み・キャッシュ・設定だけを置く
+- 端末（`device-store.ts`）: 日記そのものを端末の SQLite に置く
+
 **私たちのサーバーには誰の Notion トークンもジャーナルも保存しない**。
 
 ## データの所在
 
 | データ | 置き場所 | 役割 |
 |--------|---------|------|
-| デイリー / ふりかえり / タスク | **Notion** | source of truth |
+| デイリー / ふりかえり / タスク（Notion に置く人） | **Notion** | source of truth |
+| デイリー / ふりかえり / 習慣の一覧（端末に置く人） | 端末: **expo-sqlite** `nikki.db`、写真は `Documents/covers/` | source of truth。iPhone のバックアップに含まれる。アプリを消すと消える |
+| 日記の置き場所 | 端末: **AsyncStorage** `nikki.journal_home` | `device` / `notion`。なければ `notion` |
 | Notion のトークン | 端末: **expo-secure-store**（Keychain） | 本人の端末だけ。`src/features/notion/token-store.ts` |
 | 未送信の書き込み | 端末: **AsyncStorage** `nikki.outbox` | 届いたことを確かめてから消す。`src/features/outbox/` |
 | 書きかけのふりかえり | 端末: **AsyncStorage** `nikki.reflection-draft.<週の月曜>` | 保存前の下書き |
@@ -20,6 +26,17 @@
 
 サーバー（Supabase Edge Functions）が Notion に関わるのは、OAuth の認可コードをトークンに
 交換する1回と、その更新だけ。client secret をアプリに入れないためで、結果は保存せず端末に返す。
+
+## 端末に置く日記（SQLite）
+
+表は `days` / `posts` / `habit_checks` / `habits` / `reflections`。版は `PRAGMA user_version`。
+
+- 投稿は1件1行。`id` は outbox の操作の id なので、再送しても二重にならない
+- 写真はファイル名だけを記録する（アプリの更新でフォルダの場所が変わるため）
+- 書き込み後はキャッシュを継ぎ足さず、読み直した内容で置き換える
+
+Notion への移行（`move-to-notion.ts`）は、Notion に**ないものだけ**を足す。何度やっても結果は同じで、
+全部写し終えてから置き場所を切り替える。端末の記録は残す。
 
 ## 列の対応づけ（mapping）
 

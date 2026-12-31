@@ -22,7 +22,7 @@ import { useDayEvents } from '@/features/calendar/use-day-events';
 import { isFeeling } from '@/features/journal/feelings';
 import { useDay, useDoneTasks } from '@/features/journal/use-day';
 import { describeError } from '@/features/notion/describe-error';
-import { useHabits, useNotionMapping } from '@/features/notion/use-notion-connection';
+import { useHabits, useJournalFeatures, useJournalHome } from '@/features/storage/use-journal-home';
 import { outbox } from '@/features/outbox/instance';
 import { Composer } from '@/features/today/components/composer';
 import { DoneTaskList } from '@/features/today/components/done-tasks';
@@ -69,7 +69,8 @@ export function DayDrawer({ date, onClose }: DayDrawerProps) {
  */
 export function DayDrawerContent({ date, onClose }: { date: string; onClose: () => void }) {
   const theme = useTheme();
-  const mapping = useNotionMapping()?.daily ?? null;
+  const features = useJournalFeatures();
+  const inNotion = useJournalHome() === 'notion';
   const habits = useHabits();
   const { entry, posts, rest, query } = useDay(date);
   const tasks = useDoneTasks(date, entry.taskIds);
@@ -95,7 +96,7 @@ export function DayDrawerContent({ date, onClose }: { date: string; onClose: () 
     ]);
   };
 
-  const pageId = entry.notionPageId;
+  const pageId = inNotion ? entry.notionPageId : null;
   return (
     <ThemedView style={styles.flex}>
       <SheetKeyboardView>
@@ -127,11 +128,11 @@ export function DayDrawerContent({ date, onClose }: { date: string; onClose: () 
 
           {query.error && !query.data && (
             <ThemedText type="small" themeColor="textSecondary">
-              Notionから読み込めませんでした。
+              {inNotion ? 'Notionから読み込めませんでした。' : '記録を読み込めませんでした。'}
             </ThemedText>
           )}
 
-          {mapping?.properties.diary && (
+          {features.diary && (
             <DiaryCard
               date={date}
               value={entry.diary}
@@ -173,7 +174,7 @@ export function DayDrawerContent({ date, onClose }: { date: string; onClose: () 
               <ThemedText type="smallBold" themeColor="textSecondary">
                 タイムライン
               </ThemedText>
-              <Timeline items={timeline} />
+              <Timeline date={date} items={timeline} />
             </View>
           )}
 
@@ -216,7 +217,7 @@ export function DayDrawerContent({ date, onClose }: { date: string; onClose: () 
         {adding && (
           <Composer
             autoFocus
-            showFeelings={Boolean(mapping?.properties.feeling)}
+            showFeelings={features.feelings}
             placeholder="この日のことを書き足す"
             onSubmit={(input) => {
               post(input);

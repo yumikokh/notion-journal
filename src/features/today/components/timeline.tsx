@@ -1,4 +1,5 @@
 import { CalendarDays } from 'lucide-react-native';
+import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -6,31 +7,38 @@ import { FeelingChip } from '@/features/journal/components/feeling-chip';
 import type { DayPost } from '@/features/journal/use-day';
 import { outbox } from '@/features/outbox/instance';
 import type { PostOperation } from '@/features/outbox/outbox';
+import { peekJournalHome } from '@/features/storage/home';
 import { useTheme } from '@/hooks/use-theme';
 
 import type { TimelineItem } from '../timeline';
+import { PostEditor } from './post-editor';
 
 /** Posts and calendar events of one day, oldest first. */
-export function Timeline({ items }: { items: TimelineItem[] }) {
+export function Timeline({ date, items }: { date: string; items: TimelineItem[] }) {
+  const [editing, setEditing] = useState<DayPost | null>(null);
   return (
     <View>
       {items.map((item) =>
         item.kind === 'post' ? (
-          <PostRow key={item.id} post={item.post} />
+          <PostRow key={item.id} post={item.post} onEdit={() => setEditing(item.post)} />
         ) : (
           <EventRow key={item.id} time={item.time} title={item.title} />
         ),
       )}
+      {editing && <PostEditor date={date} post={editing} onClose={() => setEditing(null)} />}
     </View>
   );
 }
 
 function askAboutUnsent(operation: PostOperation) {
+  const onDevice = peekJournalHome() === 'device';
   Alert.alert(
-    'まだNotionに届いていません',
-    '端末には保存されています。電波が戻ると自動で送ります。',
+    onDevice ? 'まだ日記に保存できていません' : 'まだNotionに届いていません',
+    onDevice
+      ? '書いた内容は残っています。もう一度お試しください。'
+      : '端末には保存されています。電波が戻ると自動で送ります。',
     [
-      { text: 'いま送る', onPress: () => void outbox.flush({ retryAll: true }) },
+      { text: onDevice ? 'もう一度保存する' : 'いま送る', onPress: () => void outbox.flush({ retryAll: true }) },
       {
         text: 'この投稿を消す',
         style: 'destructive',
@@ -41,14 +49,17 @@ function askAboutUnsent(operation: PostOperation) {
   );
 }
 
-function PostRow({ post }: { post: DayPost }) {
+function PostRow({ post, onEdit }: { post: DayPost; onEdit: () => void }) {
   const unsent = post.pending?.error ? post.pending : null;
+  const editable = post.storedId !== undefined;
   return (
     <Pressable
-      disabled={!unsent}
-      onPress={() => unsent && askAboutUnsent(unsent)}
-      accessibilityRole={unsent ? 'button' : 'text'}
-      accessibilityHint={unsent ? 'もう一度送る・消すを選べます' : undefined}
+      disabled={!unsent && !editable}
+      onPress={() => (unsent ? askAboutUnsent(unsent) : onEdit())}
+      accessibilityRole={unsent || editable ? 'button' : 'text'}
+      accessibilityHint={
+        unsent ? 'もう一度送る・消すを選べます' : editable ? '書き直す・消すを選べます' : undefined
+      }
       style={styles.post}>
       <View style={styles.time}>
         <ThemedText
@@ -61,7 +72,7 @@ function PostRow({ post }: { post: DayPost }) {
       <View style={styles.postBody}>
         {post.feeling && <FeelingChip feeling={post.feeling} />}
         {post.text !== '' && (
-          <ThemedText selectable={!unsent} themeColor={unsent ? 'textSecondary' : 'text'}>
+          <ThemedText selectable={!unsent && !editable} themeColor={unsent ? 'textSecondary' : 'text'}>
             {post.text}
           </ThemedText>
         )}

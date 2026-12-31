@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
-import { useNotionMapping } from '@/features/notion/use-notion-connection';
+import { useJournalFeatures } from '@/features/storage/use-journal-home';
 import { useTheme } from '@/hooks/use-theme';
 
 import { rescheduleFromCache } from '../reschedule-from-cache';
@@ -28,7 +28,7 @@ import {
 export function ReminderSection() {
   const theme = useTheme();
   const qc = useQueryClient();
-  const hasReflections = Boolean(useNotionMapping()?.reflection);
+  const hasReflections = useJournalFeatures().reflectionFields !== null;
   const [settings, setSettings] = useState<ReminderSettings>(DEFAULT_REMINDER_SETTINGS);
   const [loaded, setLoaded] = useState(false);
 
@@ -87,7 +87,7 @@ export function ReminderSection() {
               <View style={{ flex: 1 }}>
                 <ThemedText>記録済みの日はスキップ</ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
-                  その日に Notion へ書き込み済みなら通知しません
+                  その日にもう書いていれば通知しません
                 </ThemedText>
               </View>
               <Switch

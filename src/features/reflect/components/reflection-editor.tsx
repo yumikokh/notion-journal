@@ -5,7 +5,7 @@ import { Alert, StyleSheet, TextInput, View } from 'react-native';
 import { PillButton } from '@/components/pill-button';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
-import { useHabits, useNotionMapping } from '@/features/notion/use-notion-connection';
+import { useHabits, useJournalFeatures, useJournalHome } from '@/features/storage/use-journal-home';
 import { outbox } from '@/features/outbox/instance';
 import { useTheme } from '@/hooks/use-theme';
 import { useAiAvailability } from '@/lib/on-device-ai';
@@ -14,7 +14,7 @@ import { changedFields, useReflectionDraft } from '../use-reflection-draft';
 import { useWeekMaterial } from '../use-week-material';
 import type { WeekRange } from '../week-range';
 import { applyAiDraft, draftWeek } from '../weekly-draft';
-import { hasAnyField, mappedFields, type WeeklyReflection } from '../weekly-reflection';
+import { hasAnyField, type WeeklyReflection } from '../weekly-reflection';
 import { FieldLabel } from './field-label';
 import { WeekMaterialCard } from './week-material-card';
 import { describeError } from '@/features/notion/describe-error';
@@ -45,8 +45,8 @@ export function ReflectionEditor({
   cancellable,
 }: Props) {
   const theme = useTheme();
-  const mapping = useNotionMapping()?.reflection ?? null;
-  const fields = mapping ? mappedFields(mapping) : [];
+  const fields = useJournalFeatures().reflectionFields ?? [];
+  const onDevice = useJournalHome() === 'device';
   const { loaded, draft, setField, setSummary, replace, clear } = useReflectionDraft(range.start);
   const material = useWeekMaterial(range, active);
   const habits = useHabits();
@@ -175,7 +175,7 @@ export function ReflectionEditor({
           style={styles.action}
         />
       </View>
-      {!canSave && (
+      {!canSave && !onDevice && (
         <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
           Notionとつながったら保存できます。書いた内容はこの端末に残ります。
         </ThemedText>

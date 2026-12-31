@@ -96,7 +96,7 @@ export function DayCover({ entry, picker }: DayCoverProps) {
   const confirmRemove = () => {
     const pageId = entry.notionPageId;
     if (!pageId) return;
-    Alert.alert('カバー写真を削除', 'Notion ページのカバーを外します。よろしいですか？', [
+    Alert.alert('カバー写真を削除', 'この日の写真を外します。よろしいですか？', [
       { text: 'キャンセル', style: 'cancel' },
       { text: '削除', style: 'destructive', onPress: () => removeCover.mutate(pageId) },
     ]);

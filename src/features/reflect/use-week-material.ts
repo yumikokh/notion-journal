@@ -2,9 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 
 import { useRangeEvents } from '@/features/calendar/use-day-events';
 import { useDoneTasks } from '@/features/journal/use-day';
-import { fetchBodies } from '@/features/notion/journal-api';
-import { withDaily } from '@/features/notion/session';
 import { useNotionMapping } from '@/features/notion/use-notion-connection';
+import { currentStore } from '@/features/storage/current-store';
+import { useJournalHome } from '@/features/storage/use-journal-home';
 import { queryKeys } from '@/lib/query-keys';
 
 import { useWeekEntries } from './use-week-entries';
@@ -20,13 +20,14 @@ export function useWeekMaterial(range: WeekRange, enabled: boolean) {
   const pageIds = entries.map((entry) => entry.pageId);
   const bodies = useQuery({
     queryKey: queryKeys.bodies(range.start, pageIds),
-    queryFn: () => withDaily((client) => fetchBodies(client, entries)),
+    queryFn: async () => (await currentStore()).readBodies(entries),
     enabled: enabled && entries.length > 0,
   });
   const taskIds = entries.flatMap((entry) => entry.taskIds);
   const tasks = useDoneTasks(range.start, taskIds, enabled);
   const events = useRangeEvents(range.start, range.end, enabled);
-  const hasTasks = useNotionMapping()?.daily?.tasksDataSourceId != null;
+  const mapping = useNotionMapping();
+  const hasTasks = useJournalHome() === 'notion' && mapping?.daily?.tasksDataSourceId != null;
 
   return {
     entries,

@@ -1,8 +1,7 @@
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
-import { removeCover, setDayCover } from '@/features/notion/journal-api';
-import { getNotionClient, withDaily } from '@/features/notion/session';
 import type { MonthEntry, TodayEntrySnapshot } from '@/features/notion/types';
+import { currentStore } from '@/features/storage/current-store';
 import { queryKeys } from '@/lib/query-keys';
 
 function setCachedCover(queryClient: QueryClient, date: string, coverUrl: string | null): void {
@@ -34,14 +33,12 @@ function base64ToBytes(base64: string): Uint8Array {
 export function useSetCover(date: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ base64 }: { base64: string; uri: string }) =>
-      withDaily((client, daily) =>
-        setDayCover(client, daily, date, {
-          bytes: base64ToBytes(base64),
-          filename: `cover-${date}.jpg`,
-          mimeType: 'image/jpeg',
-        }),
-      ),
+    mutationFn: async ({ base64 }: { base64: string; uri: string }) =>
+      (await currentStore()).setCover(date, {
+        bytes: base64ToBytes(base64),
+        filename: `cover-${date}.jpg`,
+        mimeType: 'image/jpeg',
+      }),
     onSuccess: (pageId, { uri }) => {
       // Notion doesn't return the hosted URL, so show the local file until
       // the next refetch replaces it.
@@ -56,7 +53,8 @@ export function useSetCover(date: string) {
 export function useRemoveCover(date: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (pageId: string) => removeCover(await getNotionClient(), pageId),
+    mutationFn: async (pageId: string) =>
+      (await currentStore()).removeCover({ date, pageId }),
     onSuccess: () => setCachedCover(queryClient, date, null),
   });
 }

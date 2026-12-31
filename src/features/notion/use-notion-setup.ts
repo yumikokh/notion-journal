@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 
 import { outbox } from '@/features/outbox/instance';
+import { openDeviceStore } from '@/features/storage/device-db';
+import { loadJournalHome } from '@/features/storage/home';
 import { queryKeys } from '@/lib/query-keys';
 
 import { forgetKnownPages } from './journal-api';
@@ -59,7 +61,11 @@ export function useSaveMapping(): (mapping: NotionMapping) => Promise<void> {
 export function useCreateTemplate() {
   const save = useSaveMapping();
   return useMutation({
-    mutationFn: async (parentPageId: string) =>
-      save(await createTemplate(await getNotionClient(), parentPageId)),
+    mutationFn: async (parentPageId: string) => {
+      // Someone moving here from the device keeps the habits they track.
+      const onDevice = (await loadJournalHome()) === 'device';
+      const habits = onDevice ? await (await openDeviceStore()).readHabits() : undefined;
+      await save(await createTemplate(await getNotionClient(), parentPageId, habits));
+    },
   });
 }

@@ -10,6 +10,9 @@ import { GoogleSection } from '@/features/calendar/components/google-section';
 import { ReminderSection } from '@/features/notifications/components/reminder-section';
 import { NotionSection } from '@/features/notion/components/notion-section';
 import { AiSection } from '@/features/settings/components/ai-section';
+import { DeviceSection } from '@/features/storage/components/device-section';
+import { HabitsSection } from '@/features/storage/components/habits-section';
+import { useJournalHome } from '@/features/storage/use-journal-home';
 import { useTheme } from '@/hooks/use-theme';
 import { isGoogleConfigured } from '@/lib/env';
 
@@ -17,6 +20,7 @@ export function SettingsScreen() {
   const theme = useTheme();
   const router = useRouter();
   const { palette } = usePalette();
+  const home = useJournalHome();
 
   return (
     <ScreenContainer>
@@ -53,7 +57,14 @@ export function SettingsScreen() {
 
         <ReminderSection />
 
-        <NotionSection />
+        {home === 'device' ? (
+          <>
+            <HabitsSection />
+            <DeviceSection />
+          </>
+        ) : (
+          <NotionSection />
+        )}
 
         {isGoogleConfigured() && <GoogleSection />}
 

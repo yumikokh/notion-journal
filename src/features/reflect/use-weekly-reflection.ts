@@ -1,11 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
-import { fetchWeeklyReflection } from '@/features/notion/reflection-api';
-import { withReflection } from '@/features/notion/session';
 import { mergeReflection } from '@/features/outbox/deliver';
 import { useOutbox } from '@/features/outbox/instance';
 import type { Operation, ReflectionOperation } from '@/features/outbox/outbox';
+import { currentStore } from '@/features/storage/current-store';
 import { queryKeys } from '@/lib/query-keys';
 
 import type { WeekRange } from './week-range';
@@ -31,7 +30,7 @@ export function useWeeklyReflection(range: WeekRange) {
   const query = useQuery({
     queryKey: queryKeys.reflection(range.start),
     queryFn: async () =>
-      (await withReflection((client, mapping) => fetchWeeklyReflection(client, mapping, range))) ??
+      (await (await currentStore()).readReflection(range)) ??
       emptyWeeklyReflection(range.start, range.end),
   });
   const { operations } = useOutbox();

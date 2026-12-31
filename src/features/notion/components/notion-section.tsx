@@ -49,7 +49,7 @@ function ConnectionCard() {
   const confirmDisconnect = () => {
     const unsent =
       operations.length > 0
-        ? `まだNotionに送れていない記録が${operations.length}件あります。端末に残し、次につないだNotionへ送ります。\n\n`
+        ? `まだNotionに送れていない記録が${operations.length}件あります。端末に残し、次に決めた日記の置き場所へ保存します。\n\n`
         : '';
     Alert.alert(
       'Notionとの接続を解除',

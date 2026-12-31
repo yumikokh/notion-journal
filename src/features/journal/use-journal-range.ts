@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { fetchEarliestDate } from '@/features/notion/journal-api';
-import { withDaily } from '@/features/notion/session';
+import { currentStore } from '@/features/storage/current-store';
 import { queryKeys } from '@/lib/query-keys';
 
 /**
@@ -12,7 +11,7 @@ import { queryKeys } from '@/lib/query-keys';
 export function useJournalRange() {
   return useQuery<string | null>({
     queryKey: queryKeys.range,
-    queryFn: () => withDaily(fetchEarliestDate),
+    queryFn: async () => (await currentStore()).readEarliestDate(),
     staleTime: 24 * 60 * 60 * 1000,
   });
 }

@@ -1,24 +1,23 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
-import { fetchEntries } from '@/features/notion/journal-api';
-import { withDaily } from '@/features/notion/session';
 import type { MonthEntry } from '@/features/notion/types';
 import { applyDayPatch } from '@/features/outbox/deliver';
 import { useOutbox } from '@/features/outbox/instance';
 import type { Operation } from '@/features/outbox/outbox';
+import { currentStore } from '@/features/storage/current-store';
 import { queryKeys } from '@/lib/query-keys';
+
+import { monthBounds } from './month-bounds';
 
 /** Query for one month of entries (`YYYY-MM`), shared by every reader. */
 export function monthQueryOptions(yearMonth: string) {
   return {
     queryKey: queryKeys.month(yearMonth),
-    queryFn: (): Promise<MonthEntry[]> =>
-      withDaily((client, daily) => {
-        const [year, month] = yearMonth.split('-').map(Number);
-        const lastDay = new Date(year, month, 0).getDate();
-        return fetchEntries(client, daily, `${yearMonth}-01`, `${yearMonth}-${lastDay}`);
-      }),
+    queryFn: async (): Promise<MonthEntry[]> => {
+      const { start, end } = monthBounds(yearMonth);
+      return (await currentStore()).readEntries(start, end);
+    },
     // Months mount and unmount constantly while the calendar scrolls;
     // without a staleTime every remount would query Notion again.
     staleTime: 5 * 60 * 1000,

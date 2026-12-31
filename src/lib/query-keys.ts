@@ -8,6 +8,8 @@ export const queryKeys = {
   doneTasks: (scope: string, taskIds: string[]) => ['journal', 'tasks', scope, taskIds] as const,
   bodies: (weekStart: string, pageIds: string[]) =>
     ['journal', 'bodies', weekStart, pageIds] as const,
+  allBodies: ['journal', 'bodies'] as const,
+  deviceHabits: ['journal', 'device-habits'] as const,
   reflection: (weekStart: string) => ['reflection', 'week', weekStart] as const,
   reflectionDates: ['reflection', 'dates'] as const,
   dataSources: ['notion', 'data-sources'] as const,

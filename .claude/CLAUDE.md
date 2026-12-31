@@ -1,6 +1,6 @@
 # Nikki (notion-journal)
 
-「何が起きて、どう感じたか」をその場で短く書き、週に一度ふりかえる iOS アプリ。書いたものは本人の Notion に残る。
+「何が起きて、どう感じたか」をその場で短く書き、週に一度ふりかえる iOS アプリ。書いたものは本人の Notion か、その iPhone の中に残る。
 作者以外にも配る前提で作る。Web対応・課金はスコープ外。
 タスク管理は姉妹アプリ Tanzaku の役割で、Nikki はその日に終えたタスクを読むだけ。
 
@@ -35,12 +35,13 @@ npx eas submit --platform ios     # TestFlight 提出
 
 - feature-first 構成。`src/features/{feature}/` 配下に screens, components, hooks, api, types を置く
 - ルーティングは `app/` ディレクトリ（Expo Router）
-- サーバー状態は TanStack Query で管理。**Notion がデータの source of truth**
+- サーバー状態は TanStack Query で管理。**日記の置き場所は常に1つ（Notion か端末）で、そこが source of truth**。両者の同期はしない
 - Notion へは端末から直接つなぐ（`src/features/notion/client.ts`）。サーバーは誰の Notion トークンも持たない
 - 書き込みは必ず outbox（`src/features/outbox/`）を通す。先に端末へ保存し、送信は裏で再試行する。失敗しても入力は消さない
 - 1日のページには追記だけする。本文の書き換えはしない
 - Notion の列名をコードに書かない。対応づけ（`mapping-config.ts`）を通し、列がない機能は画面に出さない
-- ローカルDBは持たない。設定と未送信の書き込みは AsyncStorage、トークンは expo-secure-store
+- 日記の読み書きは `JournalStore`（`src/features/storage/`）を通す。画面と outbox は、置き場所が Notion か端末かを知らない
+- 端末に置く日記は expo-sqlite（写真はファイル）。設定と未送信の書き込みは AsyncStorage、トークンは expo-secure-store
 
 ## Conventions
 

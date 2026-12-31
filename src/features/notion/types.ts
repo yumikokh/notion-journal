@@ -9,6 +9,7 @@
  */
 
 import type { Feeling } from '@/features/journal/feelings';
+import type { Post } from '@/features/today/post';
 
 /** Notion's fixed `select` palette; mapped to theme colors in `colors.ts`. */
 export type NotionSelectColor =
@@ -40,6 +41,8 @@ export type TodayEntrySnapshot = {
   /** Pages linked through the mapped tasks relation. */
   taskIds: string[];
   bodyMarkdown: string;
+  /** The posts themselves, when the journal is on this device; in Notion they are in the body. */
+  storedPosts?: (Post & { id: string })[];
   coverUrl: string | null; // page cover image URL (Notion-hosted or external)
 };
 

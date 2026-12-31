@@ -9,7 +9,10 @@ import { FEELINGS, FEELING_NOTION_COLORS } from '@/features/journal/feelings';
 import type { NotionClient } from './client';
 import type { NotionMapping } from './mapping-config';
 
-const HABITS = ['運動', '読書', '早寝'];
+/** What a new journal tracks, in Notion and on the device alike. */
+export const DEFAULT_HABITS = ['運動', '読書', '早寝'];
+
+const TITLE = '名前';
 
 const COLUMNS = {
   date: '日付',
@@ -45,32 +48,36 @@ async function createDatabase(
   return { id, name: title };
 }
 
+/** Names the journal's own columns take, so no habit can have them. */
+export const RESERVED_COLUMNS: string[] = [TITLE, ...Object.values(COLUMNS)];
+
 /** Create the three databases and return the mapping that points at them. */
 export async function createTemplate(
   client: NotionClient,
   parentPageId: string,
+  habits: string[] = DEFAULT_HABITS,
 ): Promise<NotionMapping> {
   const tasks = await createDatabase(client, parentPageId, 'タスク', '✅', {
-    名前: { title: {} },
+    [TITLE]: { title: {} },
     ステータス: { status: {} },
     期限: { date: {} },
   });
 
   const daily = await createDatabase(client, parentPageId, '日記', '📖', {
-    名前: { title: {} },
+    [TITLE]: { title: {} },
     [COLUMNS.date]: { date: {} },
     [COLUMNS.feeling]: {
       select: { options: FEELINGS.map((name) => ({ name, color: FEELING_NOTION_COLORS[name] })) },
     },
     [COLUMNS.diary]: { rich_text: {} },
-    ...Object.fromEntries(HABITS.map((name) => [name, { checkbox: {} }])),
+    ...Object.fromEntries(habits.map((name) => [name, { checkbox: {} }])),
     [COLUMNS.tasks]: {
       relation: { data_source_id: tasks.id, type: 'dual_property', dual_property: {} },
     },
   });
 
   const reflection = await createDatabase(client, parentPageId, 'ふりかえり', '↩️', {
-    名前: { title: {} },
+    [TITLE]: { title: {} },
     [COLUMNS.date]: { date: {} },
     [COLUMNS.type]: {
       select: {
@@ -98,7 +105,7 @@ export async function createTemplate(
         feeling: COLUMNS.feeling,
         diary: COLUMNS.diary,
         tasks: COLUMNS.tasks,
-        habits: HABITS,
+        habits,
       },
       tasksDataSourceId: tasks.id,
     },

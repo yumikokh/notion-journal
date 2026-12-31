@@ -27,11 +27,11 @@ import { describeError } from '@/features/notion/describe-error';
 type Step = 'choice' | 'template' | 'existing';
 
 /** Connected, but no journal yet: create one, or point at an existing one. */
-export function ChooseDatabase() {
+export function ChooseDatabase({ doneLabel = 'はじめる' }: { doneLabel?: string }) {
   const [step, setStep] = useState<Step>('choice');
   const back = () => setStep('choice');
   if (step === 'template') return <TemplateStep onBack={back} />;
-  if (step === 'existing') return <ExistingStep onBack={back} />;
+  if (step === 'existing') return <ExistingStep onBack={back} doneLabel={doneLabel} />;
   return <Choice onChoose={setStep} />;
 }
 
@@ -140,7 +140,7 @@ function TemplateStep({ onBack }: { onBack: () => void }) {
   );
 }
 
-function ExistingStep({ onBack }: { onBack: () => void }) {
+function ExistingStep({ onBack, doneLabel }: { onBack: () => void; doneLabel: string }) {
   const theme = useTheme();
   const sources = useDataSources();
   return (
@@ -154,7 +154,11 @@ function ExistingStep({ onBack }: { onBack: () => void }) {
         <ActivityIndicator color={theme.textSecondary} />
       ) : (
         // Remounted when the first list arrives, so its suggestion is used.
-        <ExistingForm key={sources.data ? 'loaded' : 'empty'} sources={sources.data ?? []} />
+        <ExistingForm
+          key={sources.data ? 'loaded' : 'empty'}
+          sources={sources.data ?? []}
+          doneLabel={doneLabel}
+        />
       )}
       {sources.error && !sources.data && (
         <ThemedText type="small" style={{ color: theme.danger }} selectable>
@@ -165,7 +169,9 @@ function ExistingStep({ onBack }: { onBack: () => void }) {
   );
 }
 
-function ExistingForm({ sources }: { sources: DataSourceSummary[] }) {
+type ExistingFormProps = { sources: DataSourceSummary[]; doneLabel: string };
+
+function ExistingForm({ sources, doneLabel }: ExistingFormProps) {
   const save = useSaveMapping();
   const [mapping, setMapping] = useState<NotionMapping>(() => suggestMapping(sources));
   const [saving, setSaving] = useState(false);
@@ -185,7 +191,7 @@ function ExistingForm({ sources }: { sources: DataSourceSummary[] }) {
     <>
       <MappingEditor mapping={mapping} onChange={setMapping} />
       <PillButton
-        label="はじめる"
+        label={doneLabel}
         disabled={!mapping.daily}
         busy={saving}
         onPress={() => void start()}

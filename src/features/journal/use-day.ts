@@ -1,8 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
-import { fetchDay } from '@/features/notion/journal-api';
-import { emptySnapshot, pageToSnapshot } from '@/features/notion/mapping';
+import { emptySnapshot } from '@/features/notion/mapping';
 import { withDaily } from '@/features/notion/session';
 import { fetchDoneTasks, type DayTask } from '@/features/notion/tasks-api';
 import type { TodayEntrySnapshot } from '@/features/notion/types';
@@ -10,6 +9,8 @@ import { useNotionMapping } from '@/features/notion/use-notion-connection';
 import { applyDayPatch } from '@/features/outbox/deliver';
 import { useOutbox } from '@/features/outbox/instance';
 import type { DayOperation, Operation, PostOperation } from '@/features/outbox/outbox';
+import { currentStore } from '@/features/storage/current-store';
+import { useJournalHome } from '@/features/storage/use-journal-home';
 import { bodyHasPost, parseBody, type Post } from '@/features/today/post';
 import { queryKeys } from '@/lib/query-keys';
 
@@ -18,6 +19,8 @@ export type DayPost = Post & {
   id: string;
   /** Set while the post is only on this device. */
   pending: PostOperation | null;
+  /** Set when the post can be corrected and deleted here. */
+  storedId?: string;
 };
 
 export type DayView = {
@@ -42,7 +45,8 @@ export function mergeDay(
     .filter((op): op is DayOperation => op.kind === 'day' && op.date === date)
     .reduce((day, op) => applyDayPatch(day, op.patch), base);
 
-  const { posts, rest } = parseBody(base.bodyMarkdown);
+  const parsed = parseBody(base.bodyMarkdown);
+  const posts = base.storedPosts?.map(({ id, ...post }) => ({ ...post, storedId: id })) ?? parsed.posts;
   const waiting = operations.filter(
     (op): op is PostOperation =>
       op.kind === 'post' &&
@@ -56,7 +60,7 @@ export function mergeDay(
       ...posts.map((post, index) => ({ ...post, id: `saved-${index}`, pending: null })),
       ...waiting.map((op) => ({ ...op.post, id: op.id, pending: op })),
     ],
-    rest,
+    rest: parsed.rest,
   };
 }
 
@@ -64,11 +68,7 @@ export function mergeDay(
 export function useDay(date: string) {
   const query = useQuery({
     queryKey: queryKeys.day(date),
-    queryFn: () =>
-      withDaily(async (client, daily) => {
-        const day = await fetchDay(client, daily, date);
-        return day ? pageToSnapshot(day.page, day.bodyMarkdown, date, daily) : emptySnapshot(date);
-      }),
+    queryFn: async () => (await currentStore()).readDay(date),
   });
   const { operations } = useOutbox();
   const day = useMemo(
@@ -84,7 +84,8 @@ export function useDay(date: string) {
  */
 export function useDoneTasks(scope: string, taskIds: string[], enabled = true): DayTask[] {
   const mapping = useNotionMapping();
-  const dataSourceId = mapping?.daily?.tasksDataSourceId ?? null;
+  const inNotion = useJournalHome() === 'notion';
+  const dataSourceId = (inNotion && mapping?.daily?.tasksDataSourceId) || null;
   const query = useQuery({
     queryKey: queryKeys.doneTasks(scope, taskIds),
     queryFn: () => withDaily((client) => fetchDoneTasks(client, dataSourceId ?? '', taskIds)),

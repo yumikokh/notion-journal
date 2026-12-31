@@ -48,7 +48,7 @@ import {
   DIARY_TOGGLE_ICON,
   habitIcon,
 } from '@/features/journal/habit-icons';
-import { useHabits } from '@/features/notion/use-notion-connection';
+import { useHabits } from '@/features/storage/use-journal-home';
 import { useTheme } from '@/hooks/use-theme';
 import { useTodayKey } from '@/hooks/use-today-key';
 import { parseDateKey } from '@/lib/date';

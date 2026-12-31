@@ -6,6 +6,7 @@ import { MarkdownView } from '@/components/markdown-view';
 import { PillButton } from '@/components/pill-button';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
+import { useJournalHome } from '@/features/storage/use-journal-home';
 import { useTheme } from '@/hooks/use-theme';
 
 import { REFLECTION_FIELD_COLORS } from '../field-colors';
@@ -27,7 +28,8 @@ export function SavedReflection({ reflection, unsent, onEdit }: Props) {
   const theme = useTheme();
   const [restOpen, setRestOpen] = useState(false);
   const { summary, rest } = splitBody(reflection.bodyMarkdown);
-  const pageId = reflection.notionPageId;
+  const inNotion = useJournalHome() === 'notion';
+  const pageId = inNotion ? reflection.notionPageId : null;
   const Chevron = restOpen ? ChevronUp : ChevronDown;
 
   return (

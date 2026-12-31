@@ -1,19 +1,21 @@
-/** Sends one outbox operation to Notion and reflects it in the read cache. */
+/** Sends one outbox operation to the journal and reflects it in the read cache. */
 
 import type { QueryClient } from '@tanstack/react-query';
 
 import { FEELING_NOTION_COLORS } from '@/features/journal/feelings';
 import { NotionApiError, NotionNetworkError } from '@/features/notion/client';
-import { appendPost, updateDay } from '@/features/notion/journal-api';
 import { emptyMonthEntry, emptySnapshot, type DayPatch } from '@/features/notion/mapping';
-import { saveWeeklyReflection } from '@/features/notion/reflection-api';
-import { NotionNotReadyError, withDaily, withReflection } from '@/features/notion/session';
+import { NotionNotReadyError } from '@/features/notion/session';
 import type { MonthEntry, TodayEntrySnapshot } from '@/features/notion/types';
 import {
   emptyWeeklyReflection,
   type ReflectionFields,
   type WeeklyReflection,
 } from '@/features/reflect/weekly-reflection';
+import { monthBounds } from '@/features/journal/month-bounds';
+import { currentStore } from '@/features/storage/current-store';
+import { loadJournalHome } from '@/features/storage/home';
+import type { JournalStore } from '@/features/storage/journal-store';
 import { appendPostToBody } from '@/features/today/post';
 import { queryKeys } from '@/lib/query-keys';
 
@@ -106,16 +108,61 @@ async function patchCachedMonth(
   });
 }
 
+/**
+ * Reading back from the device costs nothing and is exact, so after a write
+ * there the cache is replaced with what is stored instead of patched.
+ */
+export async function reloadStoredDay(
+  queryClient: QueryClient,
+  store: JournalStore,
+  date: string,
+): Promise<void> {
+  const yearMonth = date.slice(0, 7);
+  const { start, end } = monthBounds(yearMonth);
+  const [day, month] = await Promise.all([store.readDay(date), store.readEntries(start, end)]);
+  await queryClient.cancelQueries({ queryKey: queryKeys.day(date) });
+  await queryClient.cancelQueries({ queryKey: queryKeys.month(yearMonth) });
+  queryClient.setQueryData(queryKeys.day(date), day);
+  queryClient.setQueryData(queryKeys.month(yearMonth), month);
+  void queryClient.invalidateQueries({ queryKey: queryKeys.range });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.allBodies });
+}
+
+async function deliverToDevice(queryClient: QueryClient, operation: Operation): Promise<void> {
+  const store = await currentStore();
+  if (operation.kind === 'reflection') {
+    const { weekStart, weekEnd, fields, summary } = operation;
+    const range = { start: weekStart, end: weekEnd };
+    await store.saveReflection(range, fields, summary);
+    const queryKey = queryKeys.reflection(weekStart);
+    const saved = await store.readReflection(range);
+    await queryClient.cancelQueries({ queryKey });
+    queryClient.setQueryData(queryKey, saved);
+    void queryClient.invalidateQueries({ queryKey: queryKeys.reflectionDates });
+    return;
+  }
+  if (operation.kind === 'post') {
+    const isRetry = operation.attempts > 1;
+    await store.appendPost(operation.date, operation.post, { id: operation.id, isRetry });
+  } else {
+    await store.updateDay(operation.date, operation.patch);
+  }
+  await reloadStoredDay(queryClient, store, operation.date);
+}
+
 export async function deliverOperation(
   queryClient: QueryClient,
   operation: Operation,
 ): Promise<void> {
+  if ((await loadJournalHome()) === 'device') return deliverToDevice(queryClient, operation);
+  const store = await currentStore();
   switch (operation.kind) {
     case 'post': {
       const { date, post } = operation;
-      const pageId = await withDaily((client, daily) =>
-        appendPost(client, daily, date, post, { checkExisting: operation.attempts > 1 }),
-      );
+      const pageId = await store.appendPost(date, post, {
+        id: operation.id,
+        isRetry: operation.attempts > 1,
+      });
       await patchCachedDay(queryClient, date, pageId, (day) => ({
         ...day,
         bodyMarkdown: appendPostToBody(day.bodyMarkdown, post),
@@ -125,7 +172,7 @@ export async function deliverOperation(
     }
     case 'day': {
       const { date, patch } = operation;
-      const pageId = await withDaily((client, daily) => updateDay(client, daily, date, patch));
+      const pageId = await store.updateDay(date, patch);
       await patchCachedDay(queryClient, date, pageId, (day) => applyDayPatch(day, patch));
       await patchCachedMonth(queryClient, date, pageId, patch);
       return;
@@ -133,9 +180,7 @@ export async function deliverOperation(
     case 'reflection': {
       const { weekStart, weekEnd, fields, summary } = operation;
       const range = { start: weekStart, end: weekEnd };
-      const pageId = await withReflection((client, reflection) =>
-        saveWeeklyReflection(client, reflection, range, fields, summary),
-      );
+      const pageId = await store.saveReflection(range, fields, summary);
       const queryKey = queryKeys.reflection(weekStart);
       const cached = queryClient.getQueryData<WeeklyReflection>(queryKey);
       await queryClient.cancelQueries({ queryKey });

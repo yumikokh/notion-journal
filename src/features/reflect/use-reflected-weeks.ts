@@ -1,9 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
-import { fetchReflectionDates } from '@/features/notion/reflection-api';
-import { withReflection } from '@/features/notion/session';
 import { useOutbox } from '@/features/outbox/instance';
+import { currentStore } from '@/features/storage/current-store';
 import { queryKeys } from '@/lib/query-keys';
 
 import { weekStartOf } from './week-range';
@@ -16,7 +15,7 @@ import { weekStartOf } from './week-range';
 export function useReflectedWeeks(): Set<string> | undefined {
   const query = useQuery({
     queryKey: queryKeys.reflectionDates,
-    queryFn: () => withReflection(fetchReflectionDates),
+    queryFn: async () => (await currentStore()).readReflectionDates(),
     staleTime: 5 * 60 * 1000,
   });
   const { operations } = useOutbox();
