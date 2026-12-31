@@ -1,8 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /**
- * User-overridable AI structuring prompt. Stored locally only.
- * `null` means "use the default in `ai-prompt.ts`".
+ * The user's own instructions for summarizing a day. Stored locally only.
+ * `null` means "use the default in `features/journal/summarize-day.ts`".
  */
 
 const KEY = 'notion-journal.ai_prompt';

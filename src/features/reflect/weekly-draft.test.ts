@@ -1,12 +1,13 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 import { emptyMonthEntry } from '@/features/notion/mapping';
 import type { Operation } from '@/features/outbox/outbox';
+import { OnDeviceAiError, generate } from '@/lib/on-device-ai';
 
 import { changedFields, parseDraft } from './use-reflection-draft';
 import { mergePendingReflection } from './use-weekly-reflection';
 import { summarizeWeek } from './week-material';
-import { applyAiDraft, buildDraftRequest, parseWeeklyDraft } from './weekly-draft';
+import { applyAiDraft, buildWeekPrompt, draftWeek, parseWeeklyDraft } from './weekly-draft';
 import {
   REFLECTION_FIELD_KEYS,
   emptyWeeklyReflection,
@@ -15,6 +16,16 @@ import {
 
 jest.mock('expo-secure-store', () => ({}));
 jest.mock('@/features/outbox/instance', () => ({}));
+jest.mock('@/lib/on-device-ai', () => {
+  const generate = jest.fn();
+  return {
+    ...jest.requireActual<typeof import('@/lib/on-device-ai')>('@/lib/on-device-ai'),
+    generate,
+    summarizeText: generate,
+  };
+});
+
+const ask = jest.mocked(generate);
 
 const MONDAY = '2026-06-08';
 const SUNDAY = '2026-06-14';
@@ -39,30 +50,97 @@ describe('summarizeWeek', () => {
 });
 
 describe('asking for an AI draft', () => {
-  it('sends the entries themselves', () => {
-    const entry = {
-      ...emptyMonthEntry(MONDAY, '1'),
-      feeling: '(^^)',
-      diary: 'よい日',
-      habits: { output: true, book: false },
-    };
-    const material = { entries: [entry], bodies: { [MONDAY]: '本文' }, events: [] };
-    expect(buildDraftRequest({ start: MONDAY, end: SUNDAY }, material)).toEqual({
-      weekStart: MONDAY,
-      weekEnd: SUNDAY,
-      entries: [{ date: MONDAY, feeling: '(^^)', habits: ['output'], diary: 'よい日', body: '本文' }],
-      calendarContext: undefined,
+  const habits = [
+    { key: 'output', name: 'アウトプット' },
+    { key: 'book', name: '読書' },
+  ];
+  const monday = {
+    ...emptyMonthEntry(MONDAY, '1'),
+    feeling: '(^^)',
+    diary: 'よい日',
+    habits: { output: true, book: false },
+  };
+  const tuesday = emptyMonthEntry('2026-06-09', '2');
+  const event = {
+    start: SUNDAY,
+    end: SUNDAY,
+    summary: '引っ越し',
+    description: '業者は9時',
+    calendarId: 'primary',
+  };
+  const material = {
+    entries: [tuesday, monday],
+    bodies: { [MONDAY]: '月曜の本文', '2026-06-09': '火曜の本文' },
+    events: [event],
+  };
+  const answer = [
+    '【まとめ】',
+    '静かな週でした。',
+    '',
+    '【よかったこと】',
+    '- 散歩した',
+    '・ 本を読んだ',
+    '【よくなかったこと】',
+    '【トライできること】早く寝てみる',
+    '## 【次の目標】',
+    '- 3回走る',
+  ].join('\n');
+
+  beforeEach(() => {
+    ask.mockReset();
+  });
+
+  it('gives the days in order, in the names the user chose', () => {
+    expect(buildWeekPrompt(material, habits)).toBe(
+      [
+        `## ${MONDAY}\n- 気分: (^^)\n- 習慣: アウトプット\n- 日記: よい日\n\n月曜の本文`,
+        '## 2026-06-09\n\n火曜の本文',
+        `# カレンダーの予定\n\n## ${SUNDAY}\n- 終日 引っ越し — 業者は9時`,
+      ].join('\n\n'),
+    );
+  });
+
+  it('reads the answer by its headings', () => {
+    expect(parseWeeklyDraft(answer)).toEqual({
+      summary: '静かな週でした。',
+      fields: {
+        good: '散歩した\n本を読んだ',
+        problem: '',
+        tryNext: '早く寝てみる',
+        nextGoal: '3回走る',
+      },
     });
   });
 
-  it('turns the lists of the answer into lines', () => {
-    const answer = { summary: ' 静か ', good: ['a', ' b '], problem: [], tryNext: ['c'], nextGoal: ['d'] };
-    expect(parseWeeklyDraft(answer)).toEqual({
-      summary: '静か',
-      fields: { good: 'a\nb', problem: '', tryNext: 'c', nextGoal: 'd' },
-    });
-    expect(parseWeeklyDraft({ ...answer, good: 'a' })).toBeNull();
-    expect(parseWeeklyDraft(null)).toBeNull();
+  it('ignores what was not asked for', () => {
+    expect(parseWeeklyDraft(`前置き\n${answer}\n【おまけ】\n- 余分`)).toEqual(parseWeeklyDraft(answer));
+    expect(parseWeeklyDraft('お手伝いできません。')).toBeNull();
+    expect(parseWeeklyDraft('【まとめ】\n静かな週でした。')).toBeNull();
+  });
+
+  it('shortens the week only when it does not fit', async () => {
+    ask.mockResolvedValueOnce(answer);
+    await expect(draftWeek(material, habits)).resolves.toMatchObject({ summary: '静かな週でした。' });
+    expect(ask).toHaveBeenCalledTimes(1);
+
+    ask
+      .mockReset()
+      .mockRejectedValueOnce(new OnDeviceAiError('tooLong', ''))
+      .mockResolvedValueOnce('短い火曜')
+      .mockResolvedValueOnce(answer);
+    await draftWeek(material, habits);
+    const [, second, third] = ask.mock.calls.map(([, prompt]) => prompt);
+    expect(second).toBe('火曜の本文'); // Monday already has a diary to stand in for it
+    expect(third).toMatch('短い火曜');
+    expect(third).not.toMatch('月曜の本文');
+    expect(third).not.toMatch('業者は9時');
+  });
+
+  it('fails rather than offering an empty draft', async () => {
+    ask.mockResolvedValueOnce('お手伝いできません。');
+    await expect(draftWeek(material, habits)).rejects.toMatchObject({ code: 'failed' });
+    ask.mockRejectedValueOnce(new OnDeviceAiError('refused', ''));
+    await expect(draftWeek(material, habits)).rejects.toMatchObject({ code: 'refused' });
   });
 
   it('can leave what is already written alone', () => {

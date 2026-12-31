@@ -5,9 +5,8 @@ iOS 単体。作者以外にも配る前提で作る。Web対応はスコープ�
 
 ## 配る前に残っていること
 
-- [ ] 使わなくなった `notion-*` 関数を片づける（手順は `supabase/README.md`）
+- [ ] 使わなくなった `notion-*` と `ai-*` の関数を片づける（手順は `supabase/README.md`）
 - [ ] Notion の public integration を用意し、`EXPO_PUBLIC_NOTION_OAUTH_CLIENT_ID` を設定する（なければトークンの貼り付けになる）
-- [ ] AI の関数に利用制限をつける
 - [ ] Google の refresh token をサーバーに置かない形にする（iOS クライアント + PKCE、または EventKit）
 - [ ] プライバシーポリシーと App Store 用の説明
 - [ ] Expo SDK 58 以降に上げて `plugins/with-scene-delegate.js` を外す（iOS 27 での起動対応が標準で入る。SDK 56 の Hermes にあるメモリの問題も直る）

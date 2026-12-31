@@ -1,9 +1,9 @@
 /**
  * The optional backend. Notion is reached directly from the device (see
  * features/notion/session.ts); Supabase Edge Functions only do what needs a
- * secret the app can't carry: AI calls, the Google connection, and the
- * client-secret step of Notion's sign-in. The journal works without any of
- * it, and features that need it hide when it isn't configured.
+ * secret the app can't carry: the Google connection and the client-secret
+ * step of Notion's sign-in. The journal works without any of it, and
+ * features that need it hide when it isn't configured.
  */
 
 import 'react-native-url-polyfill/auto';
@@ -78,39 +78,6 @@ async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T
   }
   if (data == null) throw new Error(`${name} returned null`);
   return data;
-}
-
-// --- AI ---------------------------------------------------------------------
-
-export function invokeAiStructure(payload: {
-  bodyText: string;
-  systemPrompt?: string;
-  /** That day's calendar events, pre-formatted as a markdown list. */
-  calendarContext?: string;
-}) {
-  return invoke<{ diary: unknown }>('ai-structure', payload);
-}
-
-/** One day of the week being reflected on. */
-export type WeeklyDraftEntry = {
-  date: string;
-  feeling: string | null;
-  habits: string[];
-  diary: string;
-  body: string;
-};
-
-/**
- * Draft a weekly reflection. The app sends the week's entries itself, so
- * the server neither needs nor gets access to the user's Notion.
- */
-export function invokeAiWeeklyDraft(payload: {
-  weekStart: string;
-  weekEnd: string;
-  entries: WeeklyDraftEntry[];
-  calendarContext?: string;
-}) {
-  return invoke<unknown>('ai-weekly-draft', payload);
 }
 
 // --- Notion sign-in ---------------------------------------------------------

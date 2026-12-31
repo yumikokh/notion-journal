@@ -5,21 +5,15 @@ import { Alert, StyleSheet, TextInput, View } from 'react-native';
 import { PillButton } from '@/components/pill-button';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
-import { useNotionMapping } from '@/features/notion/use-notion-connection';
+import { useHabits, useNotionMapping } from '@/features/notion/use-notion-connection';
 import { outbox } from '@/features/outbox/instance';
 import { useTheme } from '@/hooks/use-theme';
-import { isSupabaseEnvConfigured } from '@/lib/env';
-import { invokeAiWeeklyDraft } from '@/lib/supabase';
+import { useAiAvailability } from '@/lib/on-device-ai';
 
 import { changedFields, useReflectionDraft } from '../use-reflection-draft';
 import { useWeekMaterial } from '../use-week-material';
 import type { WeekRange } from '../week-range';
-import {
-  applyAiDraft,
-  buildDraftRequest,
-  parseWeeklyDraft,
-  type WeeklyDraft,
-} from '../weekly-draft';
+import { applyAiDraft, draftWeek } from '../weekly-draft';
 import { hasAnyField, mappedFields, type WeeklyReflection } from '../weekly-reflection';
 import { FieldLabel } from './field-label';
 import { WeekMaterialCard } from './week-material-card';
@@ -55,17 +49,17 @@ export function ReflectionEditor({
   const fields = mapping ? mappedFields(mapping) : [];
   const { loaded, draft, setField, setSummary, replace, clear } = useReflectionDraft(range.start);
   const material = useWeekMaterial(range, active);
+  const habits = useHabits();
+  const canDraft = useAiAvailability() === 'available';
 
   const current = { ...saved, ...draft.fields };
   const changed = changedFields(draft, saved);
   const hasChanges = Object.keys(changed).length > 0 || draft.summary.trim() !== '';
 
   const ai = useMutation({
-    mutationFn: async (): Promise<WeeklyDraft> => {
-      const parsed = parseWeeklyDraft(await invokeAiWeeklyDraft(buildDraftRequest(range, material)));
-      if (!parsed) throw new Error('AI returned an invalid draft');
-      return parsed;
-    },
+    // Nothing goes over the network, so being offline is no reason to wait.
+    networkMode: 'always',
+    mutationFn: () => draftWeek(material, habits),
   });
 
   const requestDraft = (keepWritten: boolean) => {
@@ -162,7 +156,7 @@ export function ReflectionEditor({
             style={styles.action}
           />
         ) : (
-          isSupabaseEnvConfigured() && (
+          canDraft && (
             <PillButton
               variant="outlined"
               icon={Sparkles}

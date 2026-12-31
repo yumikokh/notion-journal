@@ -1,14 +1,9 @@
-/**
- * Default system prompt sent to Claude for diary highlight summarization.
- *
- * The user can override this via the Settings screen — see
- * `src/features/settings/prompt-storage.ts`. When overridden, the user's
- * prompt fully replaces this one.
- *
- * The AI returns plain text (no JSON). The text populates the `diary`
- * field on the today draft; feeling and habits remain user-controlled.
- */
-export const AI_STRUCTURE_SYSTEM = `あなたは日記の編集者です。提供される本文から、その日のハイライトを日本語の短い日記としてまとめます。
+/** The day in two or three sentences, written by the model on the phone. */
+
+import { summarizeText } from '@/lib/on-device-ai';
+
+/** Used unless the user wrote their own in Settings, which then replaces it. */
+export const DAY_SUMMARY_INSTRUCTIONS = `あなたは日記の編集者です。提供される本文から、その日のハイライトを日本語の短い日記としてまとめます。
 
 ## 文構造・分量の絶対ルール
 
@@ -31,18 +26,18 @@ export const AI_STRUCTURE_SYSTEM = `あなたは日記の編集者です。提�
 - 予定のタイトル以上の詳細や感情を捏造しない（例:「草取り」→「草取りをした」は可、「草取りで汗だくになった」は不可）
 - 本文と予定が矛盾するときは本文を優先する`;
 
-/** Flat shape returned by the Edge Function. */
-export type AIDiaryOutput = {
-  diary: string;
-};
+/** The day's own text, with its calendar events marked as a separate source. */
+export function buildDayPrompt(text: string, calendarContext = ''): string {
+  const calendar = calendarContext.trim();
+  return calendar ? `# 本文\n\n${text}\n\n# その日の予定\n\n${calendar}` : text;
+}
 
-/**
- * Defensive validation of the AI response. Custom prompts can occasionally
- * fail in unexpected ways; we verify the diary is a non-empty string before
- * applying to the UI.
- */
-export function isValidAIOutput(value: unknown): value is AIDiaryOutput {
-  if (typeof value !== 'object' || value === null) return false;
-  const v = value as Record<string, unknown>;
-  return typeof v.diary === 'string' && v.diary.trim().length > 0;
+export function summarizeDay(
+  text: string,
+  options: { calendarContext?: string; instructions?: string | null } = {},
+): Promise<string> {
+  return summarizeText(
+    options.instructions ?? DAY_SUMMARY_INSTRUCTIONS,
+    buildDayPrompt(text, options.calendarContext),
+  );
 }

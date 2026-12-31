@@ -413,12 +413,6 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 # また公開 publishable key は JWT ではないため）。ユーザーの識別が要る関数は
 # `_shared/auth.ts` の resolveUserId で確認する。
 
-[functions.ai-structure]
-verify_jwt = false
-
-[functions.ai-weekly-draft]
-verify_jwt = false
-
 [functions.notion-oauth-exchange]
 verify_jwt = false
 

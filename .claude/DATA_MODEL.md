@@ -66,3 +66,4 @@
 
 `WeeklyReflection`（`src/features/reflect/weekly-reflection.ts`）。日付は週の日曜、`type` は Weekly。
 4欄は手で書く。AI の下書きは任意で、結果は同じ4欄に入る。まとめ文は本文が空のときだけ書く。
+AI は iPhone の中のモデルで動き、材料も結果も端末の外に出ない（Notion に保存した分を除く）。

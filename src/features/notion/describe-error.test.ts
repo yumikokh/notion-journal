@@ -1,5 +1,7 @@
 import { expect, it, jest } from '@jest/globals';
 
+import { OnDeviceAiError } from '@/lib/on-device-ai';
+
 import { NotionApiError, NotionNetworkError } from './client';
 import { describeError } from './describe-error';
 import { NotionNotReadyError } from './session';
@@ -20,4 +22,9 @@ it('says what to do in the words of the app, not of the API', () => {
 it('keeps the detail when only that explains the problem', () => {
   expect(describeError(new NotionApiError('op', 400, 'validation_error', 'Diary gone'))).toMatch('Diary gone');
   expect(describeError(new Error('boom'))).toMatch('boom');
+});
+
+it('explains the AI on the phone without its internals', () => {
+  expect(describeError(new OnDeviceAiError('tooLong', 'context'))).toMatch('長すぎて');
+  expect(describeError(new OnDeviceAiError('failed', 'decoding'))).not.toMatch('decoding');
 });

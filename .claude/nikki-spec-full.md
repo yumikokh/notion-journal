@@ -1,6 +1,8 @@
 # Nikki — Notion連携ジャーナル & AI週次分析アプリ
 （コード名: notion-journal）
 
+> 当初の構想の記録。今の仕様は `SPEC.md` と `DATA_MODEL.md` を見ること（例: AI は Claude API ではなく iPhone の中で動く）。
+
 ## コンセプト
 
 **「Notionジャーナルをスマホで書きやすく、AIで振り返りやすく」**

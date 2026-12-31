@@ -33,7 +33,7 @@ import { usePost } from '@/features/today/use-post';
 import { useSummarizeDay } from '@/features/today/use-summarize-day';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDayHeading, parseDateKey } from '@/lib/date';
-import { isSupabaseEnvConfigured } from '@/lib/env';
+import { useAiAvailability } from '@/lib/on-device-ai';
 
 import { DayCover, useCoverPicker } from './day-cover';
 import { DiaryCard } from './diary-card';
@@ -78,6 +78,7 @@ export function DayDrawerContent({ date, onClose }: { date: string; onClose: () 
   const post = usePost(date);
   const cover = useCoverPicker(date);
   const summarize = useSummarizeDay(date);
+  const canSummarize = useAiAvailability() === 'available';
   const [adding, setAdding] = useState(false);
 
   const written = [postsToText(posts), rest].filter((text) => text.trim() !== '').join('\n\n');
@@ -135,7 +136,7 @@ export function DayDrawerContent({ date, onClose }: { date: string; onClose: () 
               date={date}
               value={entry.diary}
               summarize={
-                isSupabaseEnvConfigured()
+                canSummarize
                   ? { ready: written !== '', busy: summarize.isPending, run: runSummary }
                   : undefined
               }

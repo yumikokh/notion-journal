@@ -1,9 +1,8 @@
 import { useMutation } from '@tanstack/react-query';
 
-import { isValidAIOutput } from '@/features/journal/ai-prompt';
+import { summarizeDay } from '@/features/journal/summarize-day';
 import { outbox } from '@/features/outbox/instance';
 import { loadCustomPrompt } from '@/features/settings/prompt-storage';
-import { invokeAiStructure } from '@/lib/supabase';
 
 type SummarizeArgs = {
   /** What the day holds: its posts and any other text on the page. */
@@ -15,11 +14,12 @@ type SummarizeArgs = {
 /** Summarize a day with AI and put the result in its diary field. */
 export function useSummarizeDay(date: string) {
   return useMutation({
+    // Nothing goes over the network, so being offline is no reason to wait.
+    networkMode: 'always',
     mutationFn: async ({ bodyText, calendarContext }: SummarizeArgs) => {
-      const systemPrompt = (await loadCustomPrompt()) ?? undefined;
-      const result = await invokeAiStructure({ bodyText, systemPrompt, calendarContext });
-      if (!isValidAIOutput(result)) throw new Error('AI returned an invalid output shape');
-      await outbox.patchDay(date, { diary: result.diary.trim() });
+      const instructions = await loadCustomPrompt();
+      const diary = await summarizeDay(bodyText, { calendarContext, instructions });
+      await outbox.patchDay(date, { diary });
     },
   });
 }
