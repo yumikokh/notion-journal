@@ -35,6 +35,19 @@ it('keeps everything when it is opened again', async () => {
   expect(await again.readHabits()).toEqual(['散歩']);
 });
 
+it('has everything that was written ready to search', async () => {
+  await device.updateDay(DATE, { diary: 'いい日', feeling: '(^^)' });
+  await device.appendPost(DATE, post('散歩'), once('a'));
+  await device.appendPost(DATE, post('昼寝'), once('b'));
+  await device.appendPost('2026-06-11', post('雨'), once('c'));
+  await device.saveReflection(WEEK, { good: '走れた', nextGoal: '早寝' }, '穏やかな週');
+  expect(await device.readTexts()).toEqual([
+    { kind: 'day', date: DATE, feeling: '(^^)', text: 'いい日\n散歩\n昼寝' },
+    { kind: 'day', date: '2026-06-11', feeling: null, text: '雨' },
+    { kind: 'week', date: WEEK.start, feeling: null, text: '走れた\n早寝\n穏やかな週' },
+  ]);
+});
+
 describe('posts', () => {
   it('reads back exactly what was written, in order', async () => {
     const tricky = '1行目\n**11:00** <br> \\ (^^)';

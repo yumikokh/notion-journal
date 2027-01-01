@@ -15,7 +15,8 @@ import { chunkText } from './mapping';
 import type { ReflectionMapping } from './mapping-config';
 import type { NotionPage } from './types';
 
-function weeklyFilter(reflection: ReflectionMapping): unknown[] {
+/** What tells weekly reflections from the others in the same database. */
+export function weeklyFilter(reflection: ReflectionMapping): unknown[] {
   const { type } = reflection.properties;
   return type ? [{ property: type, select: { equals: reflection.weeklyType } }] : [];
 }

@@ -14,8 +14,11 @@ import {
   fetchWeeklyReflection,
   saveWeeklyReflection,
 } from '@/features/notion/reflection-api';
+import { loadNotionMapping } from '@/features/notion/mapping-config';
 import { getNotionClient, withDaily, withReflection } from '@/features/notion/session';
+import { listSearchPages, readSearchBody, searchSources } from '@/features/search/notion-pages';
 
+import { openTextIndex } from './device-db';
 import type { JournalStore } from './journal-store';
 
 /** The journal in the user's Notion, through whatever is connected and mapped right now. */
@@ -43,4 +46,19 @@ export const notionStore: JournalStore = {
     withReflection((client, reflection) =>
       saveWeeklyReflection(client, reflection, range, fields, summary),
     ),
+
+  // Notion can only search titles, so the texts are searched on this device.
+  readTexts: async () => {
+    const [index, mapping] = await Promise.all([openTextIndex(), loadNotionMapping()]);
+    return index.read(searchSources(mapping));
+  },
+  refreshTexts: (onProgress) =>
+    withDaily(async (client) => {
+      const [index, mapping] = await Promise.all([openTextIndex(), loadNotionMapping()]);
+      await index.refresh({
+        list: () => listSearchPages(client, mapping),
+        readBody: (pageId) => readSearchBody(client, pageId),
+        onProgress,
+      });
+    }),
 };

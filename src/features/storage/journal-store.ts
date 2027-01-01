@@ -3,6 +3,7 @@
  * outbox read and write through this and don't know which one is behind it.
  */
 
+import type { Feeling } from '@/features/journal/feelings';
 import type { DayPatch } from '@/features/notion/mapping';
 import type { MonthEntry, TodayEntrySnapshot } from '@/features/notion/types';
 import type { WeekRange } from '@/features/reflect/week-range';
@@ -10,6 +11,16 @@ import type { ReflectionFields, WeeklyReflection } from '@/features/reflect/week
 import type { Post } from '@/features/today/post';
 
 export type PhotoFile = { bytes: Uint8Array; filename: string; mimeType: string };
+
+/** Everything written on one day, or in one week's reflection, to search in. */
+export type JournalText = {
+  kind: 'day' | 'week';
+  /** The day, or the Monday of the week. */
+  date: string;
+  feeling: Feeling | null;
+  text: string;
+};
+export type ReadProgress = { done: number; total: number };
 
 export type JournalStore = {
   /** A day with its text; an empty snapshot when nothing was written. */
@@ -39,4 +50,9 @@ export type JournalStore = {
     fields: Partial<ReflectionFields>,
     summary: string,
   ): Promise<string>;
+
+  /** The texts that can be searched right now, without asking anybody. */
+  readTexts(): Promise<JournalText[]>;
+  /** Bring those up to date. What was read before an error is kept. */
+  refreshTexts(onProgress: (progress: ReadProgress) => void): Promise<void>;
 };

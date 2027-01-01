@@ -18,13 +18,14 @@
 | Notion のトークン | 端末: **expo-secure-store**（Keychain） | 本人の端末だけ。自動のまとめは画面のロック中に動くことが多いので、再起動後に一度ロックを外せば読める設定にする。`src/features/notion/token-store.ts` |
 | Claude の APIキー（入れた人だけ） | 端末: **expo-secure-store**（Keychain） | 送る先は Anthropic だけ。画面にもログにも出さない。`src/features/ai/claude-key.ts` |
 | 使う AI | 端末: **AsyncStorage** `nikki.ai_provider` | `device` / `claude`。なければ `device`。キーはアプリを消しても Keychain に残るので、別に持つ。入れ直したら、同意するまで送らない |
-| 文章の書き方（文体・長さ・ほかの希望） | 端末: **AsyncStorage** `nikki.writing_style` | 使う AI が守れない分は、送る前に外す（消しはしない）。`src/features/ai/writing-style.ts` |
+| 文章の書き方（文体・長さ・自分のルール） | 端末: **AsyncStorage** `nikki.writing_style` | 使う AI が守れない分は、送る前に外す（消しはしない）。`src/features/ai/writing-style.ts` |
 | 未送信の書き込み | 端末: **AsyncStorage** `nikki.outbox` | 届いたことを確かめてから消す。`src/features/outbox/` |
 | 書きかけのふりかえり | 端末: **AsyncStorage** `nikki.reflection-draft.<週の月曜>` | 保存前の下書き |
 | 自動でまとめた記録（直近7日） | 端末: **AsyncStorage** `nikki.auto_summary_log` | 元にした本文と、書いた DIARY。本人が直したかどうかを見分けるため。`src/features/auto-summary/` |
 | 自動のまとめが止まっている理由 | 端末: **AsyncStorage** `nikki.auto_summary_problem` | 本人が直す必要があるときだけ。まとめられたら消す |
 | DB選択と列の対応づけ | 端末: **AsyncStorage** `notion-journal.notion_mapping` | `src/features/notion/mapping-config.ts` |
 | 取得結果 | 端末: **TanStack Query 永続キャッシュ** | 再表示の高速化。消えてもよい |
+| 検索用の本文の控え（Notion に置く人） | 端末: **expo-sqlite** `nikki-search.db`（`Library/Caches`） | 消えてもよい。バックアップに含まれない。接続を解除すると消す。`src/features/search/text-index.ts` |
 | アプリ設定（リマインダー、配色、まとめ方の指示、自動でまとめる時刻） | 端末: **AsyncStorage** | ローカル専用 |
 | Google の refresh token | **Supabase** `google_connections` | カレンダー連携を使う人だけ。配布前に端末側へ移したい（PHASES.md） |
 | Supabase のセッショントークン | 端末: **expo-secure-store** | Google 連携を使う人だけ |
@@ -42,6 +43,15 @@
 
 Notion への移行（`move-to-notion.ts`）は、Notion に**ないものだけ**を足す。何度やっても結果は同じで、
 全部写し終えてから置き場所を切り替える。端末の記録は残す。
+
+## 検索
+
+画面は `JournalStore.readTexts` / `refreshTexts` で全部の文章を受け取り、端末の中で探す（`src/features/search/find.ts`）。
+
+- 端末に置く人は、日記の SQLite をそのまま読む。控えは作らない
+- Notion に置く人は、ページの一覧と最終更新を先に取り、控えより新しいページの本文だけを3件ずつ読む
+- Notion の最終更新は分までしか分からないので、更新から2分以内に読んだページは次にもう一度読む
+- 対応づけやデータベースを変えたら、その分は読み直す。Notion から消えたページは控えからも消す
 
 ## 列の対応づけ（mapping）
 

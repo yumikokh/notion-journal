@@ -16,9 +16,10 @@ import {
   type ReflectionFields,
   type WeeklyReflection,
 } from '@/features/reflect/weekly-reflection';
+import { joinTexts } from '@/features/search/plain-text';
 import { appendPostToBody, type Post } from '@/features/today/post';
 
-import type { JournalStore, PhotoFile } from './journal-store';
+import type { JournalStore, JournalText, PhotoFile } from './journal-store';
 
 type SqlValue = string | number | null;
 
@@ -362,6 +363,33 @@ export class DeviceStore implements JournalStore {
       return range.start;
     });
   }
+
+  // --- Search ---------------------------------------------------------------
+
+  async readTexts(): Promise<JournalText[]> {
+    const days = await this.db.getAllAsync<DayRow>('SELECT * FROM days', []);
+    const posts = await this.db.getAllAsync<PostRow>('SELECT * FROM posts ORDER BY seq', []);
+    const weeks = await this.db.getAllAsync<ReflectionRow>('SELECT * FROM reflections', []);
+    const written = new Map<string, string[]>();
+    for (const { date, text } of posts) written.set(date, [...(written.get(date) ?? []), text]);
+    return [
+      ...days.map((day) => ({
+        kind: 'day' as const,
+        date: day.date,
+        feeling: toFeeling(day.feeling),
+        text: joinTexts([day.diary, ...(written.get(day.date) ?? [])]),
+      })),
+      ...weeks.map((week) => ({
+        kind: 'week' as const,
+        date: week.week_start,
+        feeling: null,
+        text: joinTexts([week.good, week.problem, week.try_next, week.next_goal, week.summary]),
+      })),
+    ];
+  }
+
+  /** The journal is right here, so there is nothing to catch up with. */
+  async refreshTexts(): Promise<void> {}
 
   // --- Habits ---------------------------------------------------------------
 

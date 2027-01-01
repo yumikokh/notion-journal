@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useSyncExternalStore } from 'react';
 
 import { outbox } from '@/features/outbox/instance';
+import { openTextIndex } from '@/features/storage/device-db';
 import { peekJournalHome } from '@/features/storage/home';
 
 import {
@@ -35,11 +36,18 @@ export function useNotionMapping(): NotionMapping | undefined {
   return useSyncExternalStore(subscribeNotionMapping, peekNotionMapping);
 }
 
+/** Drop the texts kept for searching. They belong to the databases that were chosen. */
+async function forgetTexts(): Promise<void> {
+  await (await openTextIndex()).clear();
+}
+
 /** Connect / disconnect actions. */
 export function useNotionConnection() {
   const queryClient = useQueryClient();
 
   const onConnected = () => {
+    // Another workspace: its databases are still to be chosen.
+    if (!peekNotionMapping()?.daily) void forgetTexts().catch(() => {});
     void outbox.flush({ retryAll: true });
     void queryClient.invalidateQueries();
   };
@@ -53,7 +61,11 @@ export function useNotionConnection() {
   const connectToken = useMutation({ mutationFn: connectWithToken, onSuccess: onConnected });
 
   const disconnect = useMutation({
-    mutationFn: disconnectNotion,
+    mutationFn: async () => {
+      // Not being able to must not keep anybody connected.
+      await forgetTexts().catch(() => {});
+      await disconnectNotion();
+    },
     onSuccess: () => {
       // Another workspace's days must not show up after switching accounts.
       // A journal on this device has nothing to do with it and stays on screen.

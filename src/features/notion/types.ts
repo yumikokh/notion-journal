@@ -87,6 +87,8 @@ export type NotionCover =
 export type NotionPage = {
   id: string;
   url?: string;
+  /** ISO 8601, rounded down to the minute. */
+  last_edited_time?: string;
   properties: Record<string, NotionProperty>;
   cover?: NotionCover | null;
   icon?: NotionIcon | null;

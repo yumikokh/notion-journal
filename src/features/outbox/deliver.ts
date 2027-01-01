@@ -126,6 +126,7 @@ export async function reloadStoredDay(
   queryClient.setQueryData(queryKeys.month(yearMonth), month);
   void queryClient.invalidateQueries({ queryKey: queryKeys.range });
   void queryClient.invalidateQueries({ queryKey: queryKeys.allBodies });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.search });
 }
 
 async function deliverToDevice(queryClient: QueryClient, operation: Operation): Promise<void> {
@@ -154,7 +155,12 @@ export async function deliverOperation(
   queryClient: QueryClient,
   operation: Operation,
 ): Promise<void> {
-  if ((await loadJournalHome()) === 'device') return deliverToDevice(queryClient, operation);
+  const onDevice = (await loadJournalHome()) === 'device';
+  await (onDevice ? deliverToDevice : deliverToNotion)(queryClient, operation);
+  void queryClient.invalidateQueries({ queryKey: queryKeys.search });
+}
+
+async function deliverToNotion(queryClient: QueryClient, operation: Operation): Promise<void> {
   const store = await currentStore();
   switch (operation.kind) {
     case 'post': {

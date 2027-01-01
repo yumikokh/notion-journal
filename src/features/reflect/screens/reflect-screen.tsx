@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useLocalSearchParams, useRootNavigationState, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -13,7 +14,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { ScreenContainer } from '@/components/screen-container';
 import { ThemedView } from '@/components/themed-view';
-import { BottomTabInset, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useJournalRange } from '@/features/journal/use-journal-range';
 import { useTheme } from '@/hooks/use-theme';
 import { useTodayKey } from '@/hooks/use-today-key';
@@ -24,7 +25,13 @@ import { SavedReflection } from '../components/saved-reflection';
 import { WeekInsights } from '../components/week-insights';
 import { WeekPicker } from '../components/week-picker';
 import { useWeeklyReflection } from '../use-weekly-reflection';
-import { listRecentWeeks, listWeeksSince, relativeWeekLabel, type WeekRange } from '../week-range';
+import {
+  listRecentWeeks,
+  listWeeksSince,
+  reachBack,
+  relativeWeekLabel,
+  type WeekRange,
+} from '../week-range';
 import { hasSavedReflection } from '../weekly-reflection';
 
 /** Fallback reach when the earliest-entry date is unknown (~2 years). */
@@ -43,13 +50,22 @@ export function ReflectScreen() {
   // Resolve the range before mounting the pager — its page indices must not
   // shift underneath the FlatList once rendered.
   const journalRange = useJournalRange();
+  const { week } = useLocalSearchParams<{ week?: string }>();
+  // Kept after the pager has cleared it from the URL, or the weeks would
+  // shrink back under it.
+  const [asked, setAsked] = useState(week);
+  if (week && week !== asked) setAsked(week);
   /** Oldest → newest; the last entry is the current week. */
   const weeks = useMemo(
     () =>
-      journalRange.data
-        ? listWeeksSince(journalRange.data, today)
-        : listRecentWeeks(today, MAX_WEEKS_BACK + 1),
-    [journalRange.data, today],
+      reachBack(
+        journalRange.data
+          ? listWeeksSince(journalRange.data, today)
+          : listRecentWeeks(today, MAX_WEEKS_BACK + 1),
+        asked,
+        today,
+      ),
+    [journalRange.data, today, asked],
   );
 
   if (journalRange.isLoading) {
@@ -87,6 +103,19 @@ function ReflectPager({ weeks, today }: { weeks: WeekRange[]; today: Date }) {
     },
     [weeks.length],
   );
+
+  // `/reflect?week=YYYY-MM-DD` (the Monday), from a search result. Taken over
+  // into the pager and then cleared, as the calendar does with its `date`.
+  const { week } = useLocalSearchParams<{ week?: string }>();
+  const router = useRouter();
+  const navReady = Boolean(useRootNavigationState()?.key);
+  useEffect(() => {
+    if (!navReady || !week) return;
+    const index = weeks.findIndex(({ start }) => start === week);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the URL is the external system here.
+    if (index >= 0) goTo(index, false);
+    router.setParams({ week: undefined });
+  }, [navReady, week, weeks, goTo, router]);
 
   // Keep the header in sync when the user swipes instead of using buttons.
   const onMomentumScrollEnd = useCallback(
@@ -132,7 +161,7 @@ function ReflectPager({ weeks, today }: { weeks: WeekRange[]; today: Date }) {
                 offset: pageWidth * index,
                 index,
               })}
-              initialScrollIndex={weeks.length - 1}
+              initialScrollIndex={pageIndex}
               onMomentumScrollEnd={onMomentumScrollEnd}
               showsHorizontalScrollIndicator={false}
               initialNumToRender={1}
@@ -158,8 +187,8 @@ type WeekPageProps = {
 function WeekPage({ range, today, width, active }: WeekPageProps) {
   const theme = useTheme();
   // The shell's SafeAreaView only covers the top edge (the pager spans the
-  // full width/height), so the scroll content must clear the home indicator
-  // and the floating tab bar itself.
+  // full width/height), so the scroll content must clear the floating tab
+  // bar itself: on a tab, the bottom inset includes it.
   const insets = useSafeAreaInsets();
   const { reflection, pending, query } = useWeeklyReflection(range);
   const [editing, setEditing] = useState(false);
@@ -176,7 +205,7 @@ function WeekPage({ range, today, width, active }: WeekPageProps) {
         keyboardDismissMode="interactive"
         contentContainerStyle={[
           styles.scroll,
-          { paddingBottom: insets.bottom + BottomTabInset + Spacing.four },
+          { paddingBottom: insets.bottom + Spacing.four },
         ]}
         refreshControl={
           <RefreshControl

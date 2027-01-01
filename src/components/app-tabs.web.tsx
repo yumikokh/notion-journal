@@ -13,6 +13,7 @@ export default function AppTabs() {
       <Tabs.Screen name="calendar" options={{ title: 'カレンダー' }} />
       <Tabs.Screen name="reflect" options={{ title: 'ふりかえり' }} />
       <Tabs.Screen name="settings" options={{ title: '設定' }} />
+      <Tabs.Screen name="(search)" options={{ title: '検索' }} />
     </Tabs>
   );
 }

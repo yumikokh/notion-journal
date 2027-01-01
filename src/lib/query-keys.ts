@@ -12,6 +12,11 @@ export const queryKeys = {
   deviceHabits: ['journal', 'device-habits'] as const,
   reflection: (weekStart: string) => ['reflection', 'week', weekStart] as const,
   reflectionDates: ['reflection', 'dates'] as const,
+  /** Not kept between launches: the texts have a database of their own. */
+  search: ['search'] as const,
+  searchTexts: (home: string) => ['search', 'texts', home] as const,
+  searchRefresh: (home: string) => ['search', 'refresh', home] as const,
+  searchProgress: ['search', 'progress'] as const,
   dataSources: ['notion', 'data-sources'] as const,
   sharedPages: ['notion', 'shared-pages'] as const,
 };

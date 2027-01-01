@@ -4,9 +4,10 @@ import { useJournalFeatures } from '@/features/storage/use-journal-home';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
- * Bottom tab bar: 今日 / カレンダー / ふりかえり / 設定 — the system tab bar
- * (genuine Liquid Glass), centered as UIKit lays it out. ふりかえり is only
- * there for people who have a database for it.
+ * Bottom tab bar: 今日 / カレンダー / ふりかえり / 設定 / 検索 — the system tab
+ * bar (genuine Liquid Glass), centered as UIKit lays it out. It sets 検索
+ * apart and turns it into the search field. ふりかえり is only there for
+ * people who have a database for it.
  */
 export default function AppTabs() {
   const colors = useTheme();
@@ -45,6 +46,10 @@ export default function AppTabs() {
       <NativeTabs.Trigger name="settings">
         <NativeTabs.Trigger.Icon sf="gearshape.fill" />
         <NativeTabs.Trigger.Label>設定</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+
+      <NativeTabs.Trigger name="(search)" role="search">
+        <NativeTabs.Trigger.Label>検索</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
     </NativeTabs>
   );

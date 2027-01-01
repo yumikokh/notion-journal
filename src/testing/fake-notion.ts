@@ -285,12 +285,16 @@ export class FakeNotion {
         ? { type: 'data_source_id', data_source_id: page.sourceId }
         : { type: 'workspace', workspace: true },
       in_trash: page.inTrash,
+      last_edited_time: new Date(EPOCH + page.editedAt * 60_000).toISOString(),
       icon: page.icon,
       cover: page.cover,
       properties,
     };
   }
 }
+
+/** Every change is a minute after the one before, starting here. */
+const EPOCH = Date.UTC(2026, 0, 1);
 
 // --- Helpers ----------------------------------------------------------------
 
