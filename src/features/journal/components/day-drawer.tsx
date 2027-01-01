@@ -17,6 +17,7 @@ import { SheetKeyboardView } from '@/components/sheet-keyboard-view';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { useAiAvailability } from '@/features/ai/generate';
 import { buildDayCalendarContext } from '@/features/calendar/calendar-context';
 import { useDayEvents } from '@/features/calendar/use-day-events';
 import { isFeeling } from '@/features/journal/feelings';
@@ -32,7 +33,6 @@ import { usePost } from '@/features/today/use-post';
 import { useSummarizeDay } from '@/features/today/use-summarize-day';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDayHeading, parseDateKey } from '@/lib/date';
-import { useAiAvailability } from '@/lib/on-device-ai';
 
 import { DayCover, useCoverPicker } from './day-cover';
 import { DiaryCard } from './diary-card';

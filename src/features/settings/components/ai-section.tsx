@@ -3,6 +3,8 @@ import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
+import { AiChoiceCard } from '@/features/ai/components/ai-choice-card';
+import { useAiAvailability } from '@/features/ai/generate';
 import { AutoSummaryCard } from '@/features/auto-summary/components/auto-summary-card';
 import {
   clearCustomPrompt,
@@ -11,24 +13,23 @@ import {
 } from '@/features/settings/prompt-storage';
 import { useJournalFeatures } from '@/features/storage/use-journal-home';
 import { useTheme } from '@/hooks/use-theme';
-import { useAiAvailability } from '@/lib/on-device-ai';
 
-/** AI on this phone: how to turn it on, or how it should summarize a day. */
+/** Which AI to use and, once there is one, how it should summarize a day. */
 export function AiSection() {
   const availability = useAiAvailability();
-  if (availability === 'unsupported') return null;
-  if (availability === 'available') return <SummaryPromptSection />;
   return (
-    <View style={styles.section}>
-      <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionLabel}>
-        1日のまとめと週の下書き
-      </ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">
-        {availability === 'notEnabled'
-          ? 'iPhoneの設定で「Apple Intelligence」をオンにすると、AIが下書きを手伝います。AIはiPhoneの中で動くので、日記がAIの会社へ送られることはありません。'
-          : 'iPhoneがAIの準備をしています。終わると、AIが下書きを手伝えるようになります。'}
-      </ThemedText>
-    </View>
+    <>
+      <View style={styles.section}>
+        <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionLabel}>
+          AI
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          1日のまとめと、週のふりかえりの下書きに使います。なくても、すべて自分で書けます。
+        </ThemedText>
+        <AiChoiceCard />
+      </View>
+      {availability === 'available' && <SummaryPromptSection />}
+    </>
   );
 }
 
@@ -77,7 +78,7 @@ function SummaryPromptSection() {
       </ThemedText>
       {hasDiary && <AutoSummaryCard />}
       <ThemedText type="small" themeColor="textSecondary">
-        AIへの指示です。カレンダーの日の画面で「まとめる」を押したときも、自動のときも使います。空欄なら標準の指示を使います。処理はこのiPhoneの中だけで行います。
+        AIへの指示です。カレンダーの日の画面で「まとめる」を押したときも、自動のときも使います。空欄なら標準の指示を使います。
       </ThemedText>
 
       <TextInput

@@ -14,6 +14,7 @@
 - Notion API (OAuth 2.0)
 - Google Calendar API (OAuth 2.0) + iCal フィード取得
 - Apple Foundation Models（iPhone 内の AI。1日のまとめと週のふりかえりの下書き。どちらも任意）。自作の Expo モジュール `modules/on-device-ai` から呼ぶ
+- Claude API（本人が自分の APIキーを入れて選んだときだけ、上の代わりに使う）。公式の TypeScript SDK は React Native に対応していないので `fetch` で呼ぶ（`src/features/ai/claude-client.ts`）
 - expo-notifications（リマインダー）
 - BGTaskScheduler（毎日の自動まとめ）。自作の Expo モジュール `modules/background-run` から呼ぶ。シミュレータでは動かないので実機で確かめる
 - ウィジェット: WidgetKit (Swift) ※後フェーズ。`@bacons/apple-targets` 等で App Extension として追加
@@ -66,7 +67,8 @@ npx eas submit --platform ios     # TestFlight 提出
 
 - Notion のアクセストークンは本人の端末（expo-secure-store）だけに置く。サーバーに保存しない・ログに出さない
 - OAuth の client secret はサーバー（Supabase secrets）だけに置く。クライアントに入れない
-- AI は端末内で動かす。日記を外部の AI に送らず、AI の APIキーはアプリにもサーバーにも持たない
+- AI はふつう端末内で動かす。外部の AI へ送るのは、本人が自分の APIキーを入れて同意したときだけ。送る中身を変えたら、同意の画面の文（`ai-choice-card.tsx`）も直す
+- 本人の AI の APIキーは端末（expo-secure-store）だけに置く。私たちの APIキーは、アプリにもサーバーにも持たない
 - Supabase のセッショントークンは expo-secure-store に保存
 - 日本語UIだが、コード内の変数名・コメントは英語
 - IMPORTANT: テスト追加なしで機能PRを出さない

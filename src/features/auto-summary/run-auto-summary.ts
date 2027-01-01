@@ -4,10 +4,12 @@
  * changed or cleared is theirs.
  */
 
+import { loadAiAvailability } from '@/features/ai/generate';
 import { buildDayCalendarContext } from '@/features/calendar/calendar-context';
 import { readDayEvents } from '@/features/calendar/use-day-events';
 import { summarizeDay } from '@/features/journal/summarize-day';
 import { dayText, mergeDay, type DayView } from '@/features/journal/use-day';
+import { describeError } from '@/features/notion/describe-error';
 import { loadNotionMapping } from '@/features/notion/mapping-config';
 import { loadCredentials } from '@/features/notion/token-store';
 import { outbox } from '@/features/outbox/instance';
@@ -15,7 +17,7 @@ import { loadCustomPrompt } from '@/features/settings/prompt-storage';
 import { currentStore } from '@/features/storage/current-store';
 import { loadJournalHome } from '@/features/storage/home';
 import { featuresOf } from '@/features/storage/journal-features';
-import { OnDeviceAiError, getAiAvailability } from '@/lib/on-device-ai';
+import { isHopeless, needsUser } from '@/lib/ai-error';
 
 import { dueDates } from './due-days';
 import {
@@ -25,6 +27,7 @@ import {
   type SummaryLog,
   type SummaryRecord,
 } from './log';
+import { summaryProblem } from './problem';
 import { loadAutoSummarySettings, type AutoSummarySettings } from './settings';
 
 const NOTHING_YET: Omit<SummaryRecord, 'checkedAt'> = {
@@ -58,7 +61,7 @@ async function run(): Promise<boolean> {
 
   const [home, mapping] = await Promise.all([loadJournalHome(), loadNotionMapping()]);
   if (!featuresOf(home, mapping).diary) return true;
-  if (getAiAvailability() !== 'available') return false;
+  if ((await loadAiAvailability()) !== 'available') return false;
 
   try {
     // Fails when the Keychain is locked. Better here than in the outbox, which
@@ -72,10 +75,12 @@ async function run(): Promise<boolean> {
       // The app may be suspended as soon as this is over, so see it off.
       await outbox.flush();
     }
+    await summaryProblem.save(null);
     return true;
-  } catch {
+  } catch (error) {
     // No connection, a locked Keychain or a busy model: the other days would
     // fail the same way.
+    if (needsUser(error)) await summaryProblem.save(describeError(error));
     return false;
   }
 }
@@ -108,10 +113,8 @@ async function summarizeDate(
       instructions: await loadCustomPrompt(),
     });
   } catch (error) {
-    const hopeless =
-      error instanceof OnDeviceAiError && (error.code === 'refused' || error.code === 'tooLong');
-    if (!hopeless) throw error;
-    // The same text would fail again; wait until there is something new in it.
+    if (!isHopeless(error)) throw error;
+    // Wait until there is something new in the text.
     return { ...record, source, missingEvents: false };
   }
 

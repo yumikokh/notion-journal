@@ -5,10 +5,10 @@ import { Alert, StyleSheet, TextInput, View } from 'react-native';
 import { PillButton } from '@/components/pill-button';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
+import { useAiAvailability } from '@/features/ai/generate';
 import { useHabits, useJournalFeatures, useJournalHome } from '@/features/storage/use-journal-home';
 import { outbox } from '@/features/outbox/instance';
 import { useTheme } from '@/hooks/use-theme';
-import { useAiAvailability } from '@/lib/on-device-ai';
 
 import { changedFields, useReflectionDraft } from '../use-reflection-draft';
 import { useWeekMaterial } from '../use-week-material';
@@ -57,7 +57,7 @@ export function ReflectionEditor({
   const hasChanges = Object.keys(changed).length > 0 || draft.summary.trim() !== '';
 
   const ai = useMutation({
-    // Nothing goes over the network, so being offline is no reason to wait.
+    // The phone's own AI needs no network, and Claude should say so right away.
     networkMode: 'always',
     mutationFn: () => draftWeek(material, habits),
   });

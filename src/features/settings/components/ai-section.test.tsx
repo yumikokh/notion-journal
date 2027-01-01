@@ -1,11 +1,16 @@
 import { expect, it, jest } from '@jest/globals';
 import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 
-import { useAiAvailability, type AiAvailability } from '@/lib/on-device-ai';
+import { useAiAvailability } from '@/features/ai/generate';
+import type { AiAvailability } from '@/lib/on-device-ai';
 
 import { AiSection } from './ai-section';
 
-jest.mock('@/lib/on-device-ai', () => ({ useAiAvailability: jest.fn() }));
+jest.mock('@/features/ai/generate', () => ({ useAiAvailability: jest.fn() }));
+jest.mock('@/features/ai/components/ai-choice-card', () => ({ AiChoiceCard: () => 'どのAIを使うか' }));
+jest.mock('@/features/auto-summary/components/auto-summary-card', () => ({
+  AutoSummaryCard: () => null,
+}));
 
 /** What the section renders, as text to search in. */
 async function show(availability: AiAvailability): Promise<string> {
@@ -17,17 +22,17 @@ async function show(availability: AiAvailability): Promise<string> {
   return JSON.stringify(renderer.toJSON());
 }
 
-it('lets the user change the instructions where the AI works', async () => {
-  expect(await show('available')).toMatch('保存');
+it('lets the user change the instructions once there is an AI to follow them', async () => {
+  const shown = await show('available');
+  expect(shown).toMatch('どのAIを使うか');
+  expect(shown).toMatch('AIへの指示');
 });
 
-it('says how to get the AI where it could work', async () => {
-  const notEnabled = await show('notEnabled');
-  expect(notEnabled).toMatch('Apple Intelligence');
-  expect(notEnabled).not.toMatch('保存');
-  expect(await show('notReady')).toMatch('準備をしています');
-});
-
-it('says nothing on a phone that will never have it', async () => {
-  expect(await show('unsupported')).toBe('null');
-});
+it.each(['notEnabled', 'notReady', 'unsupported'] as const)(
+  'only offers the choice while there is none (%s)',
+  async (availability) => {
+    const shown = await show(availability);
+    expect(shown).toMatch('どのAIを使うか');
+    expect(shown).not.toMatch('AIへの指示');
+  },
+);

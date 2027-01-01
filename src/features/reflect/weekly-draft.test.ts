@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
+import { generate } from '@/features/ai/generate';
 import { emptyMonthEntry } from '@/features/notion/mapping';
 import type { Operation } from '@/features/outbox/outbox';
-import { OnDeviceAiError, generate } from '@/lib/on-device-ai';
+import { AiError } from '@/lib/ai-error';
 
 import { changedFields, parseDraft } from './use-reflection-draft';
 import { mergePendingReflection } from './use-weekly-reflection';
@@ -16,13 +17,9 @@ import {
 
 jest.mock('expo-secure-store', () => ({}));
 jest.mock('@/features/outbox/instance', () => ({}));
-jest.mock('@/lib/on-device-ai', () => {
+jest.mock('@/features/ai/generate', () => {
   const generate = jest.fn();
-  return {
-    ...jest.requireActual<typeof import('@/lib/on-device-ai')>('@/lib/on-device-ai'),
-    generate,
-    summarizeText: generate,
-  };
+  return { generate, summarizeText: generate };
 });
 
 const ask = jest.mocked(generate);
@@ -125,7 +122,7 @@ describe('asking for an AI draft', () => {
 
     ask
       .mockReset()
-      .mockRejectedValueOnce(new OnDeviceAiError('tooLong', ''))
+      .mockRejectedValueOnce(new AiError('device', 'tooLong', ''))
       .mockResolvedValueOnce('短い火曜')
       .mockResolvedValueOnce(answer);
     await draftWeek(material, habits);
@@ -139,7 +136,7 @@ describe('asking for an AI draft', () => {
   it('fails rather than offering an empty draft', async () => {
     ask.mockResolvedValueOnce('お手伝いできません。');
     await expect(draftWeek(material, habits)).rejects.toMatchObject({ code: 'failed' });
-    ask.mockRejectedValueOnce(new OnDeviceAiError('refused', ''));
+    ask.mockRejectedValueOnce(new AiError('device', 'refused', ''));
     await expect(draftWeek(material, habits)).rejects.toMatchObject({ code: 'refused' });
   });
 

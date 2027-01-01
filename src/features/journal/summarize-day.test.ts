@@ -1,10 +1,10 @@
 import { beforeEach, expect, it, jest } from '@jest/globals';
 
-import { summarizeText } from '@/lib/on-device-ai';
+import { summarizeText } from '@/features/ai/generate';
 
 import { DAY_SUMMARY_INSTRUCTIONS, buildDayPrompt, summarizeDay } from './summarize-day';
 
-jest.mock('@/lib/on-device-ai', () => ({ summarizeText: jest.fn() }));
+jest.mock('@/features/ai/generate', () => ({ summarizeText: jest.fn() }));
 
 const ask = jest.mocked(summarizeText);
 

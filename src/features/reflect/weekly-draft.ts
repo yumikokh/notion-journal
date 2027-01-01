@@ -1,14 +1,16 @@
 /**
- * AI draft of a weekly reflection, written by the model on the phone. The
- * answer becomes plain text in the same four fields the user writes by
- * hand, so a draft is edited and saved exactly like anything else.
+ * AI draft of a weekly reflection. The answer becomes plain text in the same
+ * four fields the user writes by hand, so a draft is edited and saved exactly
+ * like anything else.
  */
 
+import { generate } from '@/features/ai/generate';
+import { aiProvider } from '@/features/ai/provider';
 import { buildWeekCalendarContext } from '@/features/calendar/calendar-context';
 import { summarizeDay } from '@/features/journal/summarize-day';
 import type { HabitDef } from '@/features/notion/mapping-config';
 import type { MonthEntry } from '@/features/notion/types';
-import { OnDeviceAiError, generate, isTooLong } from '@/lib/on-device-ai';
+import { AiError, isTooLong } from '@/lib/ai-error';
 import type { CalendarEvent } from '@/lib/supabase';
 
 import type { ReflectionDraft } from './use-reflection-draft';
@@ -151,7 +153,9 @@ export async function draftWeek(
     answer = await generate(WEEK_INSTRUCTIONS, buildWeekPrompt(await condense(material), habits));
   }
   const draft = parseWeeklyDraft(answer);
-  if (!draft) throw new OnDeviceAiError('failed', 'no known headings in the answer');
+  if (!draft) {
+    throw new AiError(await aiProvider.load(), 'failed', 'no known headings in the answer');
+  }
   return draft;
 }
 

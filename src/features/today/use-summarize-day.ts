@@ -14,7 +14,7 @@ type SummarizeArgs = {
 /** Summarize a day with AI and put the result in its diary field. */
 export function useSummarizeDay(date: string) {
   return useMutation({
-    // Nothing goes over the network, so being offline is no reason to wait.
+    // The phone's own AI needs no network, and Claude should say so right away.
     networkMode: 'always',
     mutationFn: async ({ bodyText, calendarContext }: SummarizeArgs) => {
       const instructions = await loadCustomPrompt();

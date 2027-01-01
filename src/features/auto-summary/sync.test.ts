@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 
+import { aiProvider, switchToClaude } from '@/features/ai/provider';
 import { fetchDay, forgetKnownPages } from '@/features/notion/journal-api';
 import { pageToSnapshot } from '@/features/notion/mapping';
 import { resetNotionMappingCache, saveNotionMapping } from '@/features/notion/mapping-config';
@@ -15,7 +16,8 @@ import { journalFixture, onDate } from '@/testing/journal-fixture';
 import { memoryDevice } from '@/testing/memory-device';
 
 import { lastSummary, loadSummaryLog } from './log';
-import { changeAutoSummary, syncAutoSummary } from './sync';
+import { summaryProblem } from './problem';
+import { changeAutoSummary, retryWithNewAi, syncAutoSummary } from './sync';
 
 const mockGenerate = jest.fn<(instructions: string, prompt: string) => Promise<string>>();
 const mockSchedule = jest.fn<(at: number, needsNetwork: boolean) => Promise<boolean>>();
@@ -69,6 +71,8 @@ beforeEach(async () => {
   jest.setSystemTime(at(10, 12));
   await AsyncStorage.clear();
   resetJournalHomeCache();
+  aiProvider.reset();
+  summaryProblem.reset();
   await saveJournalHome('device');
   mockDevice = (await memoryDevice()).device;
   mockAvailability = 'available';
@@ -241,6 +245,73 @@ describe('turned on for 23:00', () => {
     mockAvailability = 'available';
     await syncAutoSummary();
     expect(await diaryOf()).toBe('まとめ: 散歩した');
+  });
+});
+
+describe('with Claude', () => {
+  const send = jest.fn<(url: string) => Promise<Response>>();
+  const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+  const answer = (stop_reason: string) =>
+    reply(200, { stop_reason, content: [{ type: 'text', text: 'Claudeのまとめ' }] });
+
+  beforeEach(async () => {
+    send.mockReset().mockImplementation(async () => answer('end_turn'));
+    globalThis.fetch = send as unknown as typeof fetch;
+    mockAvailability = 'unsupported'; // works on a phone without an AI of its own
+    await switchToClaude('sk-ant-test');
+    send.mockClear();
+    await changeAutoSummary({ enabled: true, time: '23:00' });
+    await write('散歩した');
+    jest.setSystemTime(at(10, 23, 5));
+  });
+
+  it('writes the summary, and asks for a connection', async () => {
+    await syncAutoSummary();
+    expect(await diaryOf()).toBe('Claudeのまとめ');
+    expect(mockGenerate).not.toHaveBeenCalled();
+    expect(mockSchedule.mock.lastCall![1]).toBe(true);
+  });
+
+  it('leaves word when the user has to do something, until it works again', async () => {
+    send.mockImplementation(async () => reply(402, {}));
+    await syncAutoSummary();
+    expect(await summaryProblem.load()).toMatch('残高');
+    expect(scheduledFor()).toEqual(at(10, 23, 20));
+
+    send.mockRejectedValueOnce(new TypeError('offline'));
+    await syncAutoSummary();
+    expect(await summaryProblem.load()).toMatch('残高'); // still the reason
+
+    send.mockImplementation(async () => answer('end_turn'));
+    await syncAutoSummary();
+    expect(await summaryProblem.load()).toBeNull();
+    expect(await diaryOf()).toBe('Claudeのまとめ');
+  });
+
+  it('says nothing about problems that pass', async () => {
+    send.mockRejectedValue(new TypeError('offline'));
+    await syncAutoSummary();
+    expect(await summaryProblem.load()).toBeNull();
+    expect(scheduledFor()).toEqual(at(10, 23, 20));
+  });
+
+  it('does not pay twice for an answer it cannot use', async () => {
+    send.mockImplementation(async () => answer('max_tokens'));
+    await syncAutoSummary();
+    await syncAutoSummary();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(await diaryOf()).toBe('');
+  });
+
+  it('tries again right after the user chose another AI or key', async () => {
+    send.mockImplementation(async () => reply(401, {}));
+    await syncAutoSummary();
+    expect(await summaryProblem.load()).toMatch('APIキー');
+    send.mockImplementation(async () => answer('end_turn'));
+    await switchToClaude('sk-ant-new');
+    await retryWithNewAi();
+    expect(await diaryOf()).toBe('Claudeのまとめ');
+    expect(await summaryProblem.load()).toBeNull();
   });
 });
 

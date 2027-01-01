@@ -8,9 +8,11 @@ import { Spacing } from '@/constants/theme';
 import { formatTimeLabel } from '@/features/today/post';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDayHeading, parseDateKey } from '@/lib/date';
+import { useStoredValue } from '@/lib/stored-value';
 
 import { isAboutPreviousDay } from '../due-days';
 import { lastSummary, loadSummaryLog } from '../log';
+import { summaryProblem } from '../problem';
 import { loadAutoSummarySettings, type AutoSummarySettings } from '../settings';
 import { changeAutoSummary } from '../sync';
 
@@ -20,6 +22,7 @@ export function AutoSummaryCard() {
   const [settings, setSettings] = useState<AutoSummarySettings | null>(null);
   const [inBackground, setInBackground] = useState(true);
   const [last, setLast] = useState<ReturnType<typeof lastSummary>>(null);
+  const problem = useStoredValue(summaryProblem);
 
   // The tab stays mounted, and a summary may have been written since.
   useFocusEffect(
@@ -66,6 +69,11 @@ export function AutoSummaryCard() {
               ? 'この時刻を過ぎてから、iPhoneの手が空いたときに動きます。夜の充電中か、次にNikkiを開いたときになることもあります。'
               : 'iPhoneの設定で「アプリのバックグラウンド更新」がオフなので、この時刻を過ぎて次にNikkiを開いたときにまとめます。'}
           </ThemedText>
+          {problem && (
+            <ThemedText type="small" style={{ color: theme.danger }} selectable>
+              自動でまとめられませんでした: {problem}
+            </ThemedText>
+          )}
           {last && (
             <ThemedText type="small" themeColor="textSecondary">
               最後のまとめ: {formatDayHeading(parseDateKey(last.date))}のDIARY（

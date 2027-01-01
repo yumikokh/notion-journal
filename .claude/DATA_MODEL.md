@@ -16,9 +16,12 @@
 | デイリー / ふりかえり / 習慣の一覧（端末に置く人） | 端末: **expo-sqlite** `nikki.db`、写真は `Documents/covers/` | source of truth。iPhone のバックアップに含まれる。アプリを消すと消える |
 | 日記の置き場所 | 端末: **AsyncStorage** `nikki.journal_home` | `device` / `notion`。なければ `notion` |
 | Notion のトークン | 端末: **expo-secure-store**（Keychain） | 本人の端末だけ。自動のまとめは画面のロック中に動くことが多いので、再起動後に一度ロックを外せば読める設定にする。`src/features/notion/token-store.ts` |
+| Claude の APIキー（入れた人だけ） | 端末: **expo-secure-store**（Keychain） | 送る先は Anthropic だけ。画面にもログにも出さない。`src/features/ai/claude-key.ts` |
+| 使う AI | 端末: **AsyncStorage** `nikki.ai_provider` | `device` / `claude`。なければ `device`。キーはアプリを消しても Keychain に残るので、別に持つ。入れ直したら、同意するまで送らない |
 | 未送信の書き込み | 端末: **AsyncStorage** `nikki.outbox` | 届いたことを確かめてから消す。`src/features/outbox/` |
 | 書きかけのふりかえり | 端末: **AsyncStorage** `nikki.reflection-draft.<週の月曜>` | 保存前の下書き |
 | 自動でまとめた記録（直近7日） | 端末: **AsyncStorage** `nikki.auto_summary_log` | 元にした本文と、書いた DIARY。本人が直したかどうかを見分けるため。`src/features/auto-summary/` |
+| 自動のまとめが止まっている理由 | 端末: **AsyncStorage** `nikki.auto_summary_problem` | 本人が直す必要があるときだけ。まとめられたら消す |
 | DB選択と列の対応づけ | 端末: **AsyncStorage** `notion-journal.notion_mapping` | `src/features/notion/mapping-config.ts` |
 | 取得結果 | 端末: **TanStack Query 永続キャッシュ** | 再表示の高速化。消えてもよい |
 | アプリ設定（リマインダー、配色、まとめ方の指示、自動でまとめる時刻） | 端末: **AsyncStorage** | ローカル専用 |
@@ -84,4 +87,5 @@ Notion への移行（`move-to-notion.ts`）は、Notion に**ないものだけ
 
 `WeeklyReflection`（`src/features/reflect/weekly-reflection.ts`）。日付は週の日曜、`type` は Weekly。
 4欄は手で書く。AI の下書きは任意で、結果は同じ4欄に入る。まとめ文は本文が空のときだけ書く。
-AI は iPhone の中のモデルで動き、材料も結果も端末の外に出ない（Notion に保存した分を除く）。
+AI は `src/features/ai/generate.ts` を通す。iPhone の中のモデルなら、材料も結果も端末の外に出ない（Notion に保存した分を除く）。
+Claude を選んだ人の材料は、写真とファイルのリンクを除いてから Anthropic へ送る。

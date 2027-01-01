@@ -1,6 +1,6 @@
-/** The day in two or three sentences, written by the model on the phone. */
+/** The day in two or three sentences, written by the AI the user chose. */
 
-import { summarizeText } from '@/lib/on-device-ai';
+import { summarizeText } from '@/features/ai/generate';
 
 /** Used unless the user wrote their own in Settings, which then replaces it. */
 export const DAY_SUMMARY_INSTRUCTIONS = `あなたは日記の編集者です。提供される本文から、その日のハイライトを日本語の短い日記としてまとめます。

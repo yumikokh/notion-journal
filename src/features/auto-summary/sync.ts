@@ -1,5 +1,6 @@
 /** Catches up on summaries and arranges for the next one. */
 
+import { aiProvider } from '@/features/ai/provider';
 import { allowReadingWhileLocked } from '@/features/notion/token-store';
 import { loadJournalHome } from '@/features/storage/home';
 import { cancelBackgroundRun, scheduleBackgroundRun } from '@/lib/background-run';
@@ -7,6 +8,7 @@ import { toDateKey } from '@/lib/date';
 
 import { nextDueAt } from './due-days';
 import { loadSummaryLog } from './log';
+import { summaryProblem } from './problem';
 import { pendingDates, runAutoSummary } from './run-auto-summary';
 import {
   loadAutoSummarySettings,
@@ -29,7 +31,10 @@ async function arrangeNext(settings: AutoSummarySettings, caughtUp: boolean): Pr
   const now = new Date();
   const next = caughtUp ? nextDueAt(settings.time, now) : new Date(now.getTime() + RETRY_MS);
   timer = setTimeout(() => void syncAutoSummary(), next.getTime() - now.getTime());
-  return scheduleBackgroundRun(next, { needsNetwork: (await loadJournalHome()) === 'notion' });
+  const [home, provider] = await Promise.all([loadJournalHome(), aiProvider.load()]);
+  return scheduleBackgroundRun(next, {
+    needsNetwork: home === 'notion' || provider === 'claude',
+  });
 }
 
 /** Safe to call at any time; days that are done are not touched again. */
@@ -39,6 +44,12 @@ export async function syncAutoSummary(): Promise<void> {
   const caughtUp = await runAutoSummary();
   // Read again: it may have been turned off meanwhile.
   await arrangeNext(await loadAutoSummarySettings(), caughtUp);
+}
+
+/** After the user chose another AI or key, which may be what a run was waiting for. */
+export async function retryWithNewAi(): Promise<void> {
+  await summaryProblem.save(null);
+  await syncAutoSummary();
 }
 
 /** Resolves to whether it will also run while the app isn't open. */
