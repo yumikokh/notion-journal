@@ -57,10 +57,13 @@ export function activeViewMode(prefs: CalendarPrefs): CalendarViewMode {
   return prefs.modes[prefs.activeMode] ?? prefs.modes[0];
 }
 
+/** What a mode is called until it has a name. */
+export const defaultLabel = (index: number) => `モード${index + 1}`;
+
 /** Append a new mode (up to MAX_MODES) and make it active. */
 export function addMode(prefs: CalendarPrefs): CalendarPrefs {
   if (prefs.modes.length >= MAX_MODES) return prefs;
-  const label = `モード${prefs.modes.length + 1}`;
+  const label = defaultLabel(prefs.modes.length);
   return {
     modes: [...prefs.modes, { ...NEW_MODE_TEMPLATE, label }],
     activeMode: prefs.modes.length,
@@ -86,6 +89,20 @@ export function renameMode(prefs: CalendarPrefs, index: number, label: string): 
   };
 }
 
+/**
+ * Show or hide one habit. Showing each of them is the same as "all", which
+ * also takes in the ones that are added later.
+ */
+export function toggleHabit(
+  selection: HabitSelection,
+  key: string,
+  everyKey: string[],
+): HabitSelection {
+  const shown = selection === 'all' ? everyKey : selection;
+  const next = shown.includes(key) ? shown.filter((k) => k !== key) : [...shown, key];
+  return everyKey.every((k) => next.includes(k)) ? 'all' : next;
+}
+
 function parseHabits(value: unknown): HabitSelection | null {
   if (value === 'all') return 'all';
   if (Array.isArray(value)) {
@@ -97,7 +114,7 @@ function parseHabits(value: unknown): HabitSelection | null {
 function parseMode(value: unknown, index: number): CalendarViewMode {
   const fallback = DEFAULT_PREFS.modes[index] ?? {
     ...NEW_MODE_TEMPLATE,
-    label: `モード${index + 1}`,
+    label: defaultLabel(index),
   };
   if (typeof value !== 'object' || value === null) return fallback;
   const obj = value as Record<string, unknown>;

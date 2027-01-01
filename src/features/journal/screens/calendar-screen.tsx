@@ -1,56 +1,42 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRootNavigationState, useRouter } from 'expo-router';
 import { BlurView } from 'expo-blur';
-import { LayoutList, Plus, RotateCw, SlidersHorizontal } from 'lucide-react-native';
+import { LayoutList, RotateCw, SlidersHorizontal } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   RefreshControl,
   StyleSheet,
-  Switch,
-  TextInput,
   View,
   useColorScheme,
   type ViewToken,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ChoiceChip } from '@/components/choice-chip';
 import {
   GLASS_BUTTON_SIZE,
   GlassIconGroup,
   GlassTextButton,
 } from '@/components/glass-icon-button';
-import { GlassSheet } from '@/components/glass-sheet';
-import { PillButton } from '@/components/pill-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { BottomTabInset, Radius, Spacing } from '@/constants/theme';
+import { BottomTabInset, Spacing } from '@/constants/theme';
 import { buildMonthWeeks, type MonthCell } from '@/features/journal/build-month-grid';
 import {
   DEFAULT_PREFS,
-  MAX_MODES,
   activeViewMode,
-  addMode,
   loadCalendarPrefs,
-  removeMode,
-  renameMode,
   saveCalendarPrefs,
   type CalendarPrefs,
-  type CalendarViewMode,
 } from '@/features/journal/calendar-prefs';
 import { DayDrawer } from '@/features/journal/components/day-drawer';
 import {
   MonthSection,
   monthSectionHeight,
 } from '@/features/journal/components/month-section';
-import {
-  COVER_TOGGLE_ICON,
-  DIARY_TOGGLE_ICON,
-  habitIcon,
-} from '@/features/journal/habit-icons';
+import { ViewModeSheet } from '@/features/journal/components/view-mode-sheet';
 import { useHabits } from '@/features/storage/use-journal-home';
-import { useSoftFill, useTheme } from '@/hooks/use-theme';
+import { useTheme } from '@/hooks/use-theme';
 import { useTodayKey } from '@/hooks/use-today-key';
 import { parseDateKey } from '@/lib/date';
 import { queryKeys } from '@/lib/query-keys';
@@ -89,7 +75,6 @@ type MonthItem = {
  */
 export function CalendarScreen() {
   const theme = useTheme();
-  const softFill = useSoftFill();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const queryClient = useQueryClient();
   const todayKey = useTodayKey();
@@ -207,35 +192,6 @@ export function CalendarScreen() {
       return next;
     });
   }, []);
-
-  const setActiveMode = useCallback(
-    (index: number) => updatePrefs((prev) => ({ ...prev, activeMode: index })),
-    [updatePrefs],
-  );
-  /** Edit the currently-selected mode's contents (persisted immediately). */
-  const updateActiveMode = useCallback(
-    (mutate: (mode: CalendarViewMode) => CalendarViewMode) =>
-      updatePrefs((prev) => ({
-        ...prev,
-        modes: prev.modes.map((m, i) => (i === prev.activeMode ? mutate(m) : m)),
-      })),
-    [updatePrefs],
-  );
-  const toggleHabitInMode = useCallback(
-    (name: string) =>
-      updateActiveMode((mode) => {
-        // Tapping a single habit while "all" narrows the overlay to just it;
-        // otherwise toggle it in the explicit list.
-        if (mode.habits === 'all') return { ...mode, habits: [name] };
-        return {
-          ...mode,
-          habits: mode.habits.includes(name)
-            ? mode.habits.filter((k) => k !== name)
-            : [...mode.habits, name],
-        };
-      }),
-    [updateActiveMode],
-  );
 
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = useCallback(async () => {
@@ -401,121 +357,14 @@ export function CalendarScreen() {
 
       </SafeAreaView>
 
-      {/* View-mode sheet: switching a mode applies immediately, so the
-          calendar behind the sheet live-previews the change. */}
-      <GlassSheet
+      <ViewModeSheet
         visible={modeSheetOpen}
-        title="カレンダーの表示モード"
         onClose={() => setModeSheetOpen(false)}
-        contentStyle={styles.sheet}>
-        <View accessibilityRole="radiogroup" style={styles.chipRow}>
-          {prefs.modes.map((m, i) => (
-            <ChoiceChip
-              key={i}
-              label={m.label}
-              selected={i === prefs.activeMode}
-              onPress={() => setActiveMode(i)}
-            />
-          ))}
-          {prefs.modes.length < MAX_MODES && (
-            <PillButton
-              size="small"
-              variant="plain"
-              icon={Plus}
-              label="追加"
-              accessibilityLabel="表示モードを追加"
-              onPress={() => updatePrefs(addMode)}
-            />
-          )}
-        </View>
-
-        <View style={styles.settingRow}>
-          <ThemedText>モード名</ThemedText>
-          <TextInput
-            value={viewMode.label}
-            onChangeText={(text) => updatePrefs((prev) => renameMode(prev, prev.activeMode, text))}
-            placeholder="モード名"
-            placeholderTextColor={theme.textSecondary}
-            accessibilityLabel="モード名"
-            style={[
-              styles.modeNameInput,
-              { color: theme.text, backgroundColor: softFill },
-            ]}
-          />
-        </View>
-
-        <ThemedText type="small" themeColor="textSecondary">
-          このモードで表示するもの
-        </ThemedText>
-
-        <View style={styles.settingRow}>
-          <View style={styles.settingLabel}>
-            <COVER_TOGGLE_ICON size={16} color={theme.textSecondary} strokeWidth={1.8} />
-            <ThemedText>写真</ThemedText>
-          </View>
-          <Switch
-            style={styles.switch}
-            value={viewMode.showCover}
-            onValueChange={(v) => updateActiveMode((m) => ({ ...m, showCover: v }))}
-          />
-        </View>
-        <View style={styles.settingRow}>
-          <View style={styles.settingLabel}>
-            <DIARY_TOGGLE_ICON size={16} color={theme.textSecondary} strokeWidth={1.8} />
-            <ThemedText>日記テキスト</ThemedText>
-          </View>
-          <Switch
-            style={styles.switch}
-            value={viewMode.showDiary}
-            onValueChange={(v) => updateActiveMode((m) => ({ ...m, showDiary: v }))}
-          />
-        </View>
-        <View style={styles.settingRow}>
-          <ThemedText>気分</ThemedText>
-          <Switch
-            style={styles.switch}
-            value={viewMode.showMark}
-            onValueChange={(v) => updateActiveMode((m) => ({ ...m, showMark: v }))}
-          />
-        </View>
-
-        {habits.length > 0 && (
-          <>
-            <ThemedText>習慣</ThemedText>
-            <View style={styles.chipRow}>
-              <ChoiceChip
-                role="switch"
-                label="すべて"
-                selected={viewMode.habits === 'all'}
-                onPress={() =>
-                  updateActiveMode((m) => ({ ...m, habits: m.habits === 'all' ? [] : 'all' }))
-                }
-              />
-              {habits.map(({ key, name }) => (
-                <ChoiceChip
-                  key={key}
-                  role="switch"
-                  icon={habitIcon(name)}
-                  label={name}
-                  accessibilityLabel={`${name} をカレンダーに表示`}
-                  selected={viewMode.habits === 'all' || viewMode.habits.includes(key)}
-                  onPress={() => toggleHabitInMode(key)}
-                />
-              ))}
-            </View>
-          </>
-        )}
-
-        {prefs.modes.length > 1 && (
-          <PillButton
-            size="small"
-            variant="plain"
-            destructive
-            label="このモードを削除"
-            onPress={() => updatePrefs((prev) => removeMode(prev, prev.activeMode))}
-          />
-        )}
-      </GlassSheet>
+        prefs={prefs}
+        onChange={updatePrefs}
+        habits={habits}
+        scheme={scheme}
+      />
 
       <DayDrawer date={drawerDate} onClose={closeDrawer} />
     </ThemedView>
@@ -523,10 +372,6 @@ export function CalendarScreen() {
 }
 
 const styles = StyleSheet.create({
-  // React Native pins switches to the top of their row.
-  switch: {
-    alignSelf: 'center',
-  },
   root: {
     flex: 1,
   },
@@ -566,32 +411,6 @@ const styles = StyleSheet.create({
   statusText: {
     textAlign: 'center',
     paddingVertical: Spacing.two,
-  },
-  sheet: {
-    paddingHorizontal: Spacing.four,
-  },
-  chipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.two,
-  },
-  modeNameInput: {
-    minWidth: 160,
-    paddingHorizontal: Spacing.three,
-    minHeight: 40,
-    borderRadius: Radius.field,
-    borderCurve: 'continuous',
-    fontSize: 16,
-  },
-  settingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  settingLabel: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
   },
   weekdayLabel: {
     flex: 1,

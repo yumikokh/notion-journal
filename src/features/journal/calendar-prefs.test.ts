@@ -10,6 +10,7 @@ import {
   removeMode,
   renameMode,
   saveCalendarPrefs,
+  toggleHabit,
 } from './calendar-prefs';
 
 const KEY = 'notion-journal.calendar_prefs';
@@ -125,5 +126,19 @@ describe('mode list editing helpers', () => {
     const next = renameMode(DEFAULT_PREFS, 1, 'ダイアリー');
     expect(next.modes[1].label).toBe('ダイアリー');
     expect(next.modes[0].label).toBe('写真');
+  });
+});
+
+describe('toggleHabit', () => {
+  const all = ['Book', 'English', 'Output'];
+  it('takes one out of all of them', () => {
+    expect(toggleHabit('all', 'English', all)).toEqual(['Book', 'Output']);
+  });
+  it('adds one, and calls it all when none is missing', () => {
+    expect(toggleHabit([], 'Book', all)).toEqual(['Book']);
+    expect(toggleHabit(['Book', 'Output'], 'English', all)).toBe('all');
+  });
+  it('can hide the last one', () => {
+    expect(toggleHabit(['Book'], 'Book', all)).toEqual([]);
   });
 });
