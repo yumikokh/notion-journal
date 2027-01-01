@@ -56,6 +56,7 @@ export function WeekPicker({ weeks, index, today, onSelect }: Props) {
 
   const range = weeks[index];
   const relative = relativeWeekLabel(range, today);
+  const isThisYear = range.start.slice(0, 4) === String(today.getFullYear());
 
   // Column selections; committed only via この週へ.
   const [selYear, setSelYear] = useState(coords(range).year);
@@ -119,6 +120,7 @@ export function WeekPicker({ weeks, index, today, onSelect }: Props) {
         </View>
         <View style={styles.subtitleRow}>
           <ThemedText themeColor="textSecondary" type="small">
+            {isThisYear ? '' : `${range.start.slice(0, 4)}年 `}
             {formatWeekLabel(range)}
             {relative ? `・${relative}` : ''}
           </ThemedText>

@@ -150,7 +150,7 @@ export function ReflectionEditor({
       <View style={styles.actions}>
         {cancellable ? (
           <PillButton
-            variant="outlined"
+            variant="secondary"
             label="やめる"
             onPress={handleCancel}
             style={styles.action}
@@ -158,7 +158,7 @@ export function ReflectionEditor({
         ) : (
           canDraft && (
             <PillButton
-              variant="outlined"
+              variant="secondary"
               icon={Sparkles}
               label={ai.isPending ? '下書き中…' : 'AIで下書き'}
               busy={ai.isPending}
@@ -195,7 +195,8 @@ const styles = StyleSheet.create({
     minHeight: 72,
     padding: 16,
     paddingTop: 16,
-    borderRadius: Radius.sm,
+    borderRadius: Radius.card,
+    borderCurve: 'continuous',
     fontSize: 16,
     lineHeight: 24,
   },

@@ -1,6 +1,6 @@
 import { CircleCheck } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { PillButton } from '@/components/pill-button';
 import { ThemedText } from '@/components/themed-text';
@@ -72,22 +72,19 @@ export function Welcome() {
           onPress={() => start.mutate()}
         />
         <PillButton
-          variant="outlined"
+          variant="secondary"
           label="Notionにつないではじめる"
           disabled={start.isPending}
           busy={connect.isPending}
           onPress={() => (canSignIn ? connect.mutate() : setUsingToken(true))}
         />
         {canSignIn && (
-          <Pressable
+          <PillButton
+            size="small"
+            variant="plain"
+            label="インテグレーションのトークンで接続"
             onPress={() => setUsingToken(true)}
-            accessibilityRole="button"
-            hitSlop={8}
-            style={styles.tokenLink}>
-            <ThemedText type="small" themeColor="textSecondary">
-              インテグレーションのトークンで接続
-            </ThemedText>
-          </Pressable>
+          />
         )}
         <ThemedText style={styles.note} themeColor="textSecondary">
           iPhoneではじめても、あとからNotionへ移せます
@@ -133,9 +130,6 @@ const styles = StyleSheet.create({
   },
   actions: {
     gap: 14,
-  },
-  tokenLink: {
-    alignSelf: 'center',
   },
   note: {
     fontSize: 12,

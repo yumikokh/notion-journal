@@ -1,9 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Image,
   Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   View,
@@ -11,12 +9,12 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
+import { PillButton } from '@/components/pill-button';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { computeCropRect, coverBaseScale, type CropRect } from '@/features/journal/cover-crop';
-import { useTheme } from '@/hooks/use-theme';
 
 const MAX_ZOOM = 5;
 /** Covers render 16:9 in the day drawer — crop to the same shape. */
@@ -50,14 +48,17 @@ export function CoverCropModal({ source, busy = false, onCancel, onConfirm }: Pr
       presentationStyle="fullScreen"
       onRequestClose={onCancel}>
       {source && (
-        <CropContent source={source} busy={busy} onCancel={onCancel} onConfirm={onConfirm} />
+        // Opened from a sheet, the modal has no insets until it has slid in, and
+        // only a provider of its own notices when it gets them.
+        <SafeAreaProvider>
+          <CropContent source={source} busy={busy} onCancel={onCancel} onConfirm={onConfirm} />
+        </SafeAreaProvider>
       )}
     </Modal>
   );
 }
 
 function CropContent({ source, busy, onCancel, onConfirm }: Props & { source: CropSource }) {
-  const theme = useTheme();
   const { width: windowWidth } = useWindowDimensions();
 
   const frameWidth = windowWidth - Spacing.four * 2;
@@ -132,27 +133,21 @@ function CropContent({ source, busy, onCancel, onConfirm }: Props & { source: Cr
         </View>
 
         <View style={styles.actions}>
-          <Pressable
+          <PillButton
+            onDark
+            variant="secondary"
+            label="キャンセル"
+            disabled={working}
             onPress={onCancel}
-            disabled={working}
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.cancelBtn, { opacity: pressed ? 0.6 : 1 }]}>
-            <ThemedText style={styles.cancelText}>キャンセル</ThemedText>
-          </Pressable>
-          <Pressable
+            style={styles.action}
+          />
+          <PillButton
+            onDark
+            label="この範囲にする"
+            busy={working}
             onPress={handleConfirm}
-            disabled={working}
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.confirmBtn,
-              { backgroundColor: theme.accent, opacity: pressed || working ? 0.7 : 1 },
-            ]}>
-            {working ? (
-              <ActivityIndicator color="#ffffff" />
-            ) : (
-              <ThemedText style={styles.confirmText}>この範囲にする</ThemedText>
-            )}
-          </Pressable>
+            style={styles.action}
+          />
         </View>
       </SafeAreaView>
     </View>
@@ -194,27 +189,11 @@ const styles = StyleSheet.create({
   },
   actions: {
     flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: Spacing.four,
-  },
-  cancelBtn: {
+    gap: Spacing.two,
     paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
+    paddingBottom: Spacing.three,
   },
-  cancelText: {
-    color: 'rgba(255,255,255,0.8)',
-  },
-  confirmBtn: {
-    paddingHorizontal: Spacing.five,
-    paddingVertical: Spacing.two + 2,
-    borderRadius: Radius.xl,
-    minWidth: 160,
-    alignItems: 'center',
-  },
-  confirmText: {
-    color: '#ffffff',
-    fontWeight: '600',
+  action: {
+    flex: 1,
   },
 });

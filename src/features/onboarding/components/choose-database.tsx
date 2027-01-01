@@ -58,15 +58,12 @@ function Choice({ onChoose }: { onChoose: (step: Step) => void }) {
         description="Notionで続けている日記に、そのまま書き足していきます"
         onPress={() => onChoose('existing')}
       />
-      <Pressable
+      <PillButton
+        size="small"
+        variant="plain"
+        label="別のNotionにつなぐ"
         onPress={() => disconnect.mutate()}
-        accessibilityRole="button"
-        hitSlop={8}
-        style={styles.link}>
-        <ThemedText type="small" themeColor="textSecondary">
-          別のNotionにつなぐ
-        </ThemedText>
-      </Pressable>
+      />
     </View>
   );
 }
@@ -132,7 +129,13 @@ function TemplateStep({ onBack }: { onBack: () => void }) {
             onSelect={(pageId) => create.mutate(pageId)}
           />
           {!pages.isLoading && (
-            <ReloadLink busy={pages.isFetching} onPress={() => void pages.refetch()} />
+            <PillButton
+              size="small"
+              variant="plain"
+              label="もう一度読み込む"
+              busy={pages.isFetching}
+              onPress={() => void pages.refetch()}
+            />
           )}
         </>
       )}
@@ -203,21 +206,6 @@ function ExistingForm({ sources, doneLabel }: ExistingFormProps) {
   );
 }
 
-function ReloadLink({ busy, onPress }: { busy: boolean; onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={busy}
-      accessibilityRole="button"
-      hitSlop={8}
-      style={styles.link}>
-      <ThemedText type="small" themeColor="textSecondary">
-        {busy ? '読み込み中…' : 'もう一度読み込む'}
-      </ThemedText>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   step: {
     gap: 20,
@@ -226,7 +214,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 14,
     padding: 18,
-    borderRadius: Radius.md,
+    borderRadius: Radius.card,
+    borderCurve: 'continuous',
   },
   cardText: {
     flex: 1,
@@ -239,9 +228,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     paddingVertical: 32,
-  },
-  link: {
-    alignSelf: 'center',
   },
   note: {
     fontSize: 12,

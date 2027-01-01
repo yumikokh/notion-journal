@@ -1,7 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { X } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, Modal, StyleSheet, TextInput, View } from 'react-native';
 
+import { GlassIconButton } from '@/components/glass-icon-button';
 import { PillButton } from '@/components/pill-button';
 import { SheetKeyboardView } from '@/components/sheet-keyboard-view';
 import { ThemedText } from '@/components/themed-text';
@@ -61,11 +63,7 @@ export function PostEditor({ date, post, onClose }: Props) {
               <ThemedText type="smallBold" style={styles.flex}>
                 {[post.time, post.feeling].filter(Boolean).join('  ')}
               </ThemedText>
-              <Pressable onPress={onClose} accessibilityRole="button" hitSlop={12}>
-                <ThemedText type="small" themeColor="textSecondary">
-                  閉じる
-                </ThemedText>
-              </Pressable>
+              <GlassIconButton icon={X} label="閉じる" onPress={onClose} />
             </View>
             <TextInput
               autoFocus
@@ -78,7 +76,8 @@ export function PostEditor({ date, post, onClose }: Props) {
             />
             <View style={styles.actions}>
               <PillButton
-                variant="outlined"
+                variant="secondary"
+                destructive
                 label="消す"
                 disabled={busy}
                 onPress={confirmDelete}
@@ -117,7 +116,8 @@ const styles = StyleSheet.create({
     minHeight: 120,
     padding: Spacing.three,
     paddingTop: Spacing.three,
-    borderRadius: Radius.sm,
+    borderRadius: Radius.card,
+    borderCurve: 'continuous',
     fontSize: 16,
     lineHeight: 24,
   },

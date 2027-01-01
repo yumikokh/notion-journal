@@ -65,17 +65,17 @@ it('uses the instructions of the user in place of the standard ones', async () =
 it('writes in the style of the user', async () => {
   const usual = dayInstructions(DEFAULT_STYLE, true);
   expect(usual).toMatch('必ず2〜3文');
-  expect(usual).not.toMatch(/です・ます|本人の希望/);
+  expect(usual).not.toMatch(/です・ます|本人のルール/);
 
-  const own = dayInstructions({ tone: 'polite', length: 'short', wish: '「ぼく」と書く' }, true);
+  const own = dayInstructions({ tone: 'polite', length: 'short', rules: ['「ぼく」と書く'] }, true);
   expect(own).toMatch('必ず1文');
   expect(own).not.toMatch('2〜3文');
   expect(own).toMatch('「です・ます」にそろえる');
   expect(own.endsWith('「ぼく」と書く')).toBe(true); // after the calendar, so nothing overrides it
 });
 
-it('keeps the lines of a list the user wished for', async () => {
+it('keeps the lines of a list the user asked for', async () => {
   ask.mockResolvedValue('- 散歩した\n- 本を読んだ');
-  const style = { ...DEFAULT_STYLE, wish: '箇条書きで' };
+  const style = { ...DEFAULT_STYLE, rules: ['箇条書きで'] };
   await expect(summarizeDay('x', { style })).resolves.toBe('- 散歩した\n- 本を読んだ');
 });

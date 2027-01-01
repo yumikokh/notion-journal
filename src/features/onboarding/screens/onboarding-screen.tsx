@@ -1,5 +1,5 @@
 import { ScrollView, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedView } from '@/components/themed-view';
 import { useNotionCredentials } from '@/features/notion/use-notion-connection';
@@ -13,12 +13,13 @@ import { Welcome } from '../components/welcome';
  * Keychain) picks up in the right place.
  */
 export function OnboardingScreen() {
+  const { bottom } = useSafeAreaInsets();
   const connected = Boolean(useNotionCredentials());
   return (
     <ThemedView style={styles.flex}>
-      <SafeAreaView style={styles.flex}>
+      <SafeAreaView style={styles.flex} edges={['top']}>
         <ScrollView
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, { paddingBottom: bottom + 24 }]}
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
           showsVerticalScrollIndicator={false}>
@@ -36,6 +37,6 @@ const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
     paddingHorizontal: 28,
-    paddingVertical: 24,
+    paddingTop: 24,
   },
 });

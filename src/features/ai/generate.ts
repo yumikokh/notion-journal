@@ -11,6 +11,7 @@ import {
 import { askClaude } from './claude-client';
 import { loadClaudeKey } from './claude-key';
 import { aiProvider, useAiProvider } from './provider';
+import { withoutFiles } from './without-files';
 import { loadWritingStyle, usableStyle, type WritingStyle } from './writing-style';
 
 /** Claude counts as available: when it can't be reached, the error says why. */
@@ -27,18 +28,6 @@ export function useAiAvailability(): AiAvailability {
 /** How to write, as far as the chosen AI can follow it. */
 export async function loadStyleForAi(): Promise<WritingStyle> {
   return usableStyle(await loadWritingStyle(), await aiProvider.load());
-}
-
-/**
- * Notion writes pictures and files into a page's text as links that anyone
- * can open for a while. Settings promise that those are not sent.
- */
-export function withoutFiles(markdown: string): string {
-  return markdown
-    // File names may have brackets of their own, as in "photo (1).jpg".
-    .replace(/!\[(?:\\.|[^\]\\])*\]\((?:[^()\s]|\([^()\s]*\))*\)/g, '')
-    .replace(/<(file|video|audio|pdf)\b[^>]*>[\s\S]*?<\/\1>/g, '')
-    .replace(/<unknown\b[^>]*>/g, '');
 }
 
 /** One request. Nothing is remembered between calls. */

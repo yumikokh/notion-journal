@@ -39,7 +39,10 @@ const choose = (title: string) =>
   );
 const type = (text: string) =>
   act(async () => renderer.root.findByType(TextInput).props.onChangeText(text));
-const agree = () => act(async () => renderer.root.findByType(PillButton).props.onPress());
+const agree = () =>
+  act(async () =>
+    renderer.root.findByProps({ label: '同意してClaudeを使う' }).props.onPress(),
+  );
 
 beforeEach(async () => {
   await AsyncStorage.clear();

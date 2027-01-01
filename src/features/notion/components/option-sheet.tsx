@@ -8,8 +8,9 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { GlassIconButton } from '@/components/glass-icon-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Radius, Spacing } from '@/constants/theme';
@@ -95,36 +96,29 @@ type OptionSheetProps = OptionListProps & {
 /** The same list as a page sheet; mounted only while choosing. */
 export function OptionSheet({ title, onClose, onRefresh, ...list }: OptionSheetProps) {
   const theme = useTheme();
+  const { bottom } = useSafeAreaInsets();
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <ThemedView style={styles.flex}>
-        <SafeAreaView style={styles.flex} edges={['bottom']}>
-          <View style={[styles.topBar, { borderBottomColor: theme.backgroundElement }]}>
-            <ThemedText type="subtitle" style={styles.flex} numberOfLines={1}>
-              {title}
-            </ThemedText>
-            <Pressable
-              onPress={onClose}
-              accessibilityRole="button"
-              accessibilityLabel="閉じる"
-              hitSlop={12}>
-              <X size={20} color={theme.textSecondary} strokeWidth={2} />
-            </Pressable>
-          </View>
-          <ScrollView
-            contentContainerStyle={styles.content}
-            refreshControl={
-              onRefresh && (
-                <RefreshControl
-                  refreshing={false}
-                  onRefresh={onRefresh}
-                  tintColor={theme.textSecondary}
-                />
-              )
-            }>
-            <OptionList {...list} />
-          </ScrollView>
-        </SafeAreaView>
+        <View style={[styles.topBar, { borderBottomColor: theme.backgroundElement }]}>
+          <ThemedText type="subtitle" style={styles.flex} numberOfLines={1}>
+            {title}
+          </ThemedText>
+          <GlassIconButton icon={X} label="閉じる" onPress={onClose} />
+        </View>
+        <ScrollView
+          contentContainerStyle={[styles.content, { paddingBottom: bottom + Spacing.four }]}
+          refreshControl={
+            onRefresh && (
+              <RefreshControl
+                refreshing={false}
+                onRefresh={onRefresh}
+                tintColor={theme.textSecondary}
+              />
+            )
+          }>
+          <OptionList {...list} />
+        </ScrollView>
       </ThemedView>
     </Modal>
   );
@@ -145,7 +139,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.two,
     padding: Spacing.three,
-    borderRadius: Radius.sm,
+    borderRadius: Radius.card,
+    borderCurve: 'continuous',
   },
   optionText: {
     flex: 1,

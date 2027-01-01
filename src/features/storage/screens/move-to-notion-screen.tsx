@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Stack, useRouter } from 'expo-router';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PillButton } from '@/components/pill-button';
 import { ThemedText } from '@/components/themed-text';
@@ -34,12 +34,13 @@ export function MoveToNotionScreen() {
   const router = useRouter();
   const connected = Boolean(useNotionCredentials());
   const mapping = useNotionMapping();
+  const { bottom } = useSafeAreaInsets();
   const step = !connected ? 'connect' : mapping?.daily ? 'move' : 'choose';
   return (
     <ThemedView style={styles.flex}>
-      <SafeAreaView style={styles.flex}>
+      <SafeAreaView style={styles.flex} edges={['top']}>
         <ScrollView
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, { paddingBottom: bottom + 24 }]}
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
           showsVerticalScrollIndicator={false}>
@@ -47,7 +48,7 @@ export function MoveToNotionScreen() {
           {step === 'choose' && (
             <>
               <ChooseDatabase doneLabel="次へ" />
-              <PillButton variant="outlined" label="あとにする" onPress={() => router.back()} />
+              <PillButton variant="secondary" label="あとにする" onPress={() => router.back()} />
             </>
           )}
           {step === 'move' && mapping && (
@@ -154,7 +155,7 @@ const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
     paddingHorizontal: 28,
-    paddingVertical: 24,
+    paddingTop: 24,
     gap: 20,
   },
   note: {

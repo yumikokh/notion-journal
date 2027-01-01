@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { FeelingTrendChart } from '@/features/insights/components/feeling-trend-chart';
 import { HabitRateChart } from '@/features/insights/components/habit-rate-chart';
 import { useJournalFeatures } from '@/features/storage/use-journal-home';
@@ -80,7 +80,8 @@ const styles = StyleSheet.create({
     marginLeft: Spacing.one,
   },
   card: {
-    borderRadius: 16,
+    borderRadius: Radius.card,
+    borderCurve: 'continuous',
     padding: Spacing.three,
     gap: Spacing.three,
     borderWidth: 1,

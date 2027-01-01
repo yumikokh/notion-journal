@@ -60,7 +60,8 @@ export function WeekMaterialCard({ title, summary, doneTasks, eventCount }: Prop
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: Radius.sm,
+    borderRadius: Radius.card,
+    borderCurve: 'continuous',
     paddingHorizontal: 16,
     paddingVertical: 14,
     gap: 10,

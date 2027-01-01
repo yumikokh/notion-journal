@@ -43,14 +43,13 @@ export function SavedReflection({ reflection, unsent, onEdit }: Props) {
         <ThemedText type="smallBold" style={styles.flex}>
           {unsent ? '未送信（つながると送ります）' : '保存済み'}
         </ThemedText>
-        <Pressable
-          onPress={onEdit}
-          hitSlop={8}
-          accessibilityRole="button"
+        <PillButton
+          size="small"
+          variant="secondary"
+          label="編集"
           accessibilityLabel="ふりかえりを編集"
-          style={[styles.edit, { backgroundColor: theme.backgroundElement }]}>
-          <ThemedText type="small">編集</ThemedText>
-        </Pressable>
+          onPress={onEdit}
+        />
       </View>
 
       {summary !== '' && (
@@ -85,7 +84,9 @@ export function SavedReflection({ reflection, unsent, onEdit }: Props) {
 
       {pageId && (
         <PillButton
-          variant="outlined"
+          size="small"
+          variant="plain"
+          accessibilityRole="link"
           label="Notion で開く"
           onPress={() =>
             void Linking.openURL(`https://www.notion.so/${pageId.replace(/-/g, '')}`)
@@ -109,26 +110,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
-  edit: {
-    paddingHorizontal: 16,
-    paddingVertical: 4,
-    borderRadius: Radius.sm,
-  },
   field: {
     gap: 8,
   },
   card: {
-    minHeight: 72,
     padding: 16,
-    borderRadius: Radius.sm,
+    borderRadius: Radius.card,
+    borderCurve: 'continuous',
   },
   restHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    borderRadius: Radius.sm,
+    minHeight: 48,
+    borderRadius: Radius.card,
+    borderCurve: 'continuous',
   },
   open: {
     alignSelf: 'center',

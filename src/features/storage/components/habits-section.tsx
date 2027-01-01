@@ -2,6 +2,7 @@ import { X } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { PillButton } from '@/components/pill-button';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { describeError } from '@/features/notion/describe-error';
@@ -61,14 +62,13 @@ export function HabitsSection() {
             accessibilityLabel="新しい習慣の名前"
             style={[styles.input, { color: theme.text, backgroundColor: theme.background }]}
           />
-          <Pressable
-            onPress={() => add(name)}
+          <PillButton
+            size="small"
+            variant="secondary"
+            label="追加"
             disabled={name.trim() === ''}
-            accessibilityRole="button"
-            hitSlop={8}
-            style={{ opacity: name.trim() === '' ? 0.4 : 1 }}>
-            <ThemedText type="smallBold">追加</ThemedText>
-          </Pressable>
+            onPress={() => add(name)}
+          />
         </View>
         {message && (
           <ThemedText type="small" style={{ color: theme.danger }}>
@@ -88,7 +88,8 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   card: {
-    borderRadius: Radius.sm,
+    borderRadius: Radius.card,
+    borderCurve: 'continuous',
     padding: Spacing.three,
     gap: Spacing.three,
   },
@@ -100,8 +101,9 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    borderRadius: Radius.sm,
+    minHeight: 44,
+    borderRadius: Radius.field,
+    borderCurve: 'continuous',
     fontSize: 16,
   },
 });

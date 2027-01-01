@@ -74,7 +74,8 @@ export function OutboxNotice() {
 
 const styles = StyleSheet.create({
   notice: {
-    borderRadius: Radius.sm,
+    borderRadius: Radius.card,
+    borderCurve: 'continuous',
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two + 2,
   },

@@ -8,7 +8,7 @@ import { generate } from '@/features/ai/generate';
 import { aiProvider } from '@/features/ai/provider';
 import {
   DEFAULT_STYLE,
-  wishInstructions,
+  ruleInstructions,
   type Length,
   type Tone,
   type WritingStyle,
@@ -102,7 +102,7 @@ ${tone.example}
 【トライできること】
 - 荷造りの日は、先に夕飯の時間を決めてみる
 【次の目標】
-- 平日に3回、23時までにふとんに入る${wishInstructions(style)}`;
+- 平日に3回、23時までにふとんに入る${ruleInstructions(style)}`;
 }
 
 const HEADINGS: Record<string, ReflectionFieldKey | 'summary'> = {

@@ -3,7 +3,7 @@
 import { summarizeText } from '@/features/ai/generate';
 import {
   DEFAULT_STYLE,
-  wishInstructions,
+  ruleInstructions,
   type Length,
   type Tone,
   type WritingStyle,
@@ -51,7 +51,7 @@ ${LENGTH_RULES[style.length ?? 'usual']}
 - 本文の行をそのまま写さず、ふつうの文にする
 - 本文の具体的な出来事や感情を拾い、抽象的・汎用的な表現は避ける
 - 本文に明示されていない主語・人物・関係・因果を推測で補わない。書かれていないことは書かない（例:「車買ってくれたらいいよと言われた」→誰が言ったか・誰が買うかは不明なので「親が」等と決めつけず、曖昧なまま書く）
-- 出力はハイライト本文のみ。前置き・引用符・絵文字は不要${tone}${hasEvents ? CALENDAR_INSTRUCTIONS : ''}${wishInstructions(style)}`;
+- 出力はハイライト本文のみ。前置き・引用符・絵文字は不要${tone}${hasEvents ? CALENDAR_INSTRUCTIONS : ''}${ruleInstructions(style)}`;
 }
 
 /**
@@ -93,6 +93,6 @@ export async function summarizeDay(
     buildDayPrompt(text.replace(POST_TIME, ''), calendarContext),
   );
   // Sometimes every sentence comes as its own paragraph; a short diary is one.
-  // Unless the user has wishes: they may have asked for a list.
-  return style.wish.trim() ? answer : answer.replace(/\s*\n\s*/g, '');
+  // Unless the user has rules: one may ask for a list.
+  return style.rules.length > 0 ? answer : answer.replace(/\s*\n\s*/g, '');
 }

@@ -1,17 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRootNavigationState, useRouter } from 'expo-router';
 import { BlurView } from 'expo-blur';
-import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
-import { LayoutList, RotateCw, SlidersHorizontal } from 'lucide-react-native';
+import { LayoutList, Plus, RotateCw, SlidersHorizontal } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
-  Animated,
   FlatList,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
   RefreshControl,
   StyleSheet,
   Switch,
@@ -22,6 +15,14 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ChoiceChip } from '@/components/choice-chip';
+import {
+  GLASS_BUTTON_SIZE,
+  GlassIconGroup,
+  GlassTextButton,
+} from '@/components/glass-icon-button';
+import { GlassSheet } from '@/components/glass-sheet';
+import { PillButton } from '@/components/pill-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, Radius, Spacing } from '@/constants/theme';
@@ -49,14 +50,12 @@ import {
   habitIcon,
 } from '@/features/journal/habit-icons';
 import { useHabits } from '@/features/storage/use-journal-home';
-import { useTheme } from '@/hooks/use-theme';
+import { useSoftFill, useTheme } from '@/hooks/use-theme';
 import { useTodayKey } from '@/hooks/use-today-key';
 import { parseDateKey } from '@/lib/date';
 import { queryKeys } from '@/lib/query-keys';
 
 const WEEKDAY_LABELS = ['日', '月', '火', '水', '木', '金', '土'];
-/** Liquid glass needs iOS 26+; older systems get solid-color fallbacks. */
-const glassOk = isLiquidGlassAvailable();
 /** Cell height relative to width — taller than square so photos read well. */
 const CELL_HEIGHT_RATIO = 1.4;
 /**
@@ -65,7 +64,7 @@ const CELL_HEIGHT_RATIO = 1.4;
  * rests below the chrome, then slides beneath it while scrolling — which
  * is what makes the glass actually refract.
  */
-const HEADER_BAR_HEIGHT = 36;
+const HEADER_BAR_HEIGHT = GLASS_BUTTON_SIZE;
 const WEEKDAY_STRIP_HEIGHT = 22;
 /** Chrome content below the top safe-area inset (the panel bleeds to y=0). */
 const CHROME_CONTENT_HEIGHT =
@@ -90,6 +89,7 @@ type MonthItem = {
  */
 export function CalendarScreen() {
   const theme = useTheme();
+  const softFill = useSoftFill();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const queryClient = useQueryClient();
   const todayKey = useTodayKey();
@@ -125,19 +125,7 @@ export function CalendarScreen() {
   }, []);
 
   // View-mode sheet visibility (switch + customize the display modes).
-  // The backdrop fades while the sheet slides — animating the whole Modal
-  // with animationType="slide" would make the dim overlay rise with it.
   const [modeSheetOpen, setModeSheetOpen] = useState(false);
-  const [sheetAnim] = useState(() => new Animated.Value(0));
-  const openModeSheet = useCallback(() => {
-    setModeSheetOpen(true);
-    Animated.timing(sheetAnim, { toValue: 1, duration: 220, useNativeDriver: true }).start();
-  }, [sheetAnim]);
-  const closeModeSheet = useCallback(() => {
-    Animated.timing(sheetAnim, { toValue: 0, duration: 180, useNativeDriver: true }).start(() =>
-      setModeSheetOpen(false),
-    );
-  }, [sheetAnim]);
   const viewMode = activeViewMode(prefs);
 
   const [drawerDate, setDrawerDate] = useState<string | null>(null);
@@ -366,72 +354,32 @@ export function CalendarScreen() {
             </ThemedText>
             <View style={styles.headerActions}>
               {visibleIndex !== currentMonthIndex && (
-                <GlassView
-                  glassEffectStyle="regular"
-                  isInteractive
-                  tintColor={theme.accentSoft}
-                  style={[styles.todayGlass, !glassOk && { backgroundColor: theme.accentSoft }]}>
-                  <Pressable
-                    onPress={scrollToToday}
-                    accessibilityRole="button"
-                    accessibilityLabel="今日へ移動"
-                    style={styles.glassBtnInner}>
-                    <ThemedText type="smallBold" style={{ color: theme.accent }}>
-                      今日
-                    </ThemedText>
-                  </Pressable>
-                </GlassView>
+                <GlassTextButton
+                  label="今日"
+                  accessibilityLabel="今日へ移動"
+                  onPress={scrollToToday}
+                />
               )}
-              <GlassView
-                glassEffectStyle="regular"
-                isInteractive
-                style={[
-                  styles.actionGlass,
-                  !glassOk && { backgroundColor: theme.backgroundElement },
-                ]}>
-                <Pressable
-                  onPress={() => router.push('/journal-list')}
-                  accessibilityRole="button"
-                  accessibilityLabel="日記の一覧"
-                  style={styles.glassBtnInner}>
-                  <LayoutList size={16} color={theme.textSecondary} strokeWidth={1.8} />
-                </Pressable>
-              </GlassView>
-              <GlassView
-                glassEffectStyle="regular"
-                isInteractive
-                style={[
-                  styles.actionGlass,
-                  !glassOk && { backgroundColor: theme.backgroundElement },
-                ]}>
-                <Pressable
-                  onPress={openModeSheet}
-                  accessibilityRole="button"
-                  accessibilityLabel="表示モードを切り替え"
-                  style={styles.glassBtnInner}>
-                  <SlidersHorizontal size={16} color={theme.textSecondary} strokeWidth={1.8} />
-                </Pressable>
-              </GlassView>
-              <GlassView
-                glassEffectStyle="regular"
-                isInteractive
-                style={[
-                  styles.actionGlass,
-                  !glassOk && { backgroundColor: theme.backgroundElement },
-                ]}>
-                <Pressable
-                  onPress={onRefresh}
-                  disabled={refreshing}
-                  accessibilityRole="button"
-                  accessibilityLabel="最新のデータに更新"
-                  style={styles.glassBtnInner}>
-                  {refreshing ? (
-                    <ActivityIndicator size="small" color={theme.textSecondary} />
-                  ) : (
-                    <RotateCw size={16} color={theme.textSecondary} strokeWidth={1.8} />
-                  )}
-                </Pressable>
-              </GlassView>
+              <GlassIconGroup
+                actions={[
+                  {
+                    icon: LayoutList,
+                    label: '日記の一覧',
+                    onPress: () => router.push('/journal-list'),
+                  },
+                  {
+                    icon: SlidersHorizontal,
+                    label: '表示モードを切り替え',
+                    onPress: () => setModeSheetOpen(true),
+                  },
+                  {
+                    icon: RotateCw,
+                    label: '最新のデータに更新',
+                    onPress: onRefresh,
+                    busy: refreshing,
+                  },
+                ]}
+              />
             </View>
           </View>
           <View style={styles.chromeWeekdayRow}>
@@ -455,204 +403,119 @@ export function CalendarScreen() {
 
       {/* View-mode sheet: switching a mode applies immediately, so the
           calendar behind the sheet live-previews the change. */}
-      <Modal
+      <GlassSheet
         visible={modeSheetOpen}
-        transparent
-        animationType="none"
-        onRequestClose={closeModeSheet}>
-        <KeyboardAvoidingView
-          style={styles.sheetFlex}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <View style={styles.sheetFlexEnd}>
-            <Animated.View style={[styles.sheetBackdrop, { opacity: sheetAnim }]}>
-              <Pressable
-                style={styles.sheetFlex}
-                accessibilityLabel="表示モードの設定を閉じる"
-                onPress={closeModeSheet}
-              />
-            </Animated.View>
-            <Animated.View
-              style={{
-                transform: [
-                  {
-                    translateY: sheetAnim.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [360, 0],
-                    }),
-                  },
-                ],
-              }}>
-            <View style={[styles.sheet, { backgroundColor: theme.background }]}>
-              <ThemedText type="smallBold" themeColor="textSecondary">
-                カレンダーの表示モード
-              </ThemedText>
+        title="カレンダーの表示モード"
+        onClose={() => setModeSheetOpen(false)}
+        contentStyle={styles.sheet}>
+        <View accessibilityRole="radiogroup" style={styles.chipRow}>
+          {prefs.modes.map((m, i) => (
+            <ChoiceChip
+              key={i}
+              label={m.label}
+              selected={i === prefs.activeMode}
+              onPress={() => setActiveMode(i)}
+            />
+          ))}
+          {prefs.modes.length < MAX_MODES && (
+            <PillButton
+              size="small"
+              variant="plain"
+              icon={Plus}
+              label="追加"
+              accessibilityLabel="表示モードを追加"
+              onPress={() => updatePrefs(addMode)}
+            />
+          )}
+        </View>
 
-              <View style={styles.modeChipRow}>
-                {prefs.modes.map((m, i) => {
-                  const selected = i === prefs.activeMode;
-                  return (
-                    <Pressable
-                      key={i}
-                      onPress={() => setActiveMode(i)}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected }}
-                      style={[
-                        styles.modeChip,
-                        {
-                          backgroundColor: selected
-                            ? theme.accentSoft
-                            : theme.backgroundElement,
-                        },
-                      ]}>
-                      <ThemedText
-                        type="smallBold"
-                        style={{ color: selected ? theme.accent : theme.textSecondary }}>
-                        {m.label}
-                      </ThemedText>
-                    </Pressable>
-                  );
-                })}
-                {prefs.modes.length < MAX_MODES && (
-                  <Pressable
-                    onPress={() => updatePrefs(addMode)}
-                    accessibilityRole="button"
-                    accessibilityLabel="表示モードを追加"
-                    style={[styles.modeChip, { backgroundColor: theme.backgroundElement }]}>
-                    <ThemedText type="smallBold" themeColor="textSecondary">
-                      ＋
-                    </ThemedText>
-                  </Pressable>
-                )}
-              </View>
+        <View style={styles.settingRow}>
+          <ThemedText>モード名</ThemedText>
+          <TextInput
+            value={viewMode.label}
+            onChangeText={(text) => updatePrefs((prev) => renameMode(prev, prev.activeMode, text))}
+            placeholder="モード名"
+            placeholderTextColor={theme.textSecondary}
+            accessibilityLabel="モード名"
+            style={[
+              styles.modeNameInput,
+              { color: theme.text, backgroundColor: softFill },
+            ]}
+          />
+        </View>
 
-            <View style={styles.settingRow}>
-              <ThemedText type="small" themeColor="textSecondary">
-                モード名
-              </ThemedText>
-              <TextInput
-                value={viewMode.label}
-                onChangeText={(text) =>
-                  updatePrefs((prev) => renameMode(prev, prev.activeMode, text))
-                }
-                placeholder="モード名"
-                placeholderTextColor={theme.textSecondary}
-                style={[
-                  styles.modeNameInput,
-                  { color: theme.text, backgroundColor: theme.backgroundElement },
-                ]}
-              />
-            </View>
+        <ThemedText type="small" themeColor="textSecondary">
+          このモードで表示するもの
+        </ThemedText>
 
-            <ThemedText type="small" themeColor="textSecondary">
-              このモードで表示するもの
-            </ThemedText>
-
-            <View style={styles.settingRow}>
-              <View style={styles.settingLabel}>
-                <COVER_TOGGLE_ICON size={16} color={theme.textSecondary} strokeWidth={1.8} />
-                <ThemedText>写真</ThemedText>
-              </View>
-              <Switch
-                style={styles.switch}
-                value={viewMode.showCover}
-                onValueChange={(v) => updateActiveMode((m) => ({ ...m, showCover: v }))}
-                trackColor={{ true: theme.accent }}
-              />
-            </View>
-            <View style={styles.settingRow}>
-              <View style={styles.settingLabel}>
-                <DIARY_TOGGLE_ICON size={16} color={theme.textSecondary} strokeWidth={1.8} />
-                <ThemedText>日記テキスト</ThemedText>
-              </View>
-              <Switch
-                style={styles.switch}
-                value={viewMode.showDiary}
-                onValueChange={(v) => updateActiveMode((m) => ({ ...m, showDiary: v }))}
-                trackColor={{ true: theme.accent }}
-              />
-            </View>
-            <View style={styles.settingRow}>
-              <View style={styles.settingLabel}>
-                <ThemedText>気分</ThemedText>
-              </View>
-              <Switch
-                style={styles.switch}
-                value={viewMode.showMark}
-                onValueChange={(v) => updateActiveMode((m) => ({ ...m, showMark: v }))}
-                trackColor={{ true: theme.accent }}
-              />
-            </View>
-
-            {habits.length > 0 && (
-              <>
-                <View style={styles.settingRow}>
-                  <View style={styles.settingLabel}>
-                    <ThemedText>習慣</ThemedText>
-                  </View>
-                </View>
-                <View style={styles.habitChipRow}>
-                  <Pressable
-                    onPress={() =>
-                      updateActiveMode((m) => ({ ...m, habits: m.habits === 'all' ? [] : 'all' }))
-                    }
-                    accessibilityRole="switch"
-                    accessibilityState={{ checked: viewMode.habits === 'all' }}
-                    style={[
-                      styles.chipToggle,
-                      {
-                        backgroundColor:
-                          viewMode.habits === 'all' ? theme.accentSoft : theme.backgroundElement,
-                      },
-                    ]}>
-                    <ThemedText
-                      type="small"
-                      style={{
-                        color: viewMode.habits === 'all' ? theme.accent : theme.textSecondary,
-                      }}>
-                      すべて
-                    </ThemedText>
-                  </Pressable>
-                  {habits.map(({ key, name }) => {
-                    const on = viewMode.habits === 'all' || viewMode.habits.includes(key);
-                    const Icon = habitIcon(name);
-                    const chipColor = on ? theme.accent : theme.textSecondary;
-                    return (
-                      <Pressable
-                        key={key}
-                        accessibilityRole="switch"
-                        accessibilityLabel={`${name} をカレンダーに表示`}
-                        accessibilityState={{ checked: on }}
-                        onPress={() => toggleHabitInMode(key)}
-                        style={[
-                          styles.chipToggle,
-                          { backgroundColor: on ? theme.accentSoft : theme.backgroundElement },
-                        ]}>
-                        <Icon size={14} color={chipColor} strokeWidth={1.8} />
-                        <ThemedText type="small" style={{ color: chipColor }}>
-                          {name}
-                        </ThemedText>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </>
-            )}
-
-            {prefs.modes.length > 1 && (
-              <Pressable
-                onPress={() => updatePrefs((prev) => removeMode(prev, prev.activeMode))}
-                accessibilityRole="button"
-                style={styles.deleteModeBtn}>
-                <ThemedText type="small" style={{ color: theme.danger }}>
-                  このモードを削除
-                </ThemedText>
-              </Pressable>
-            )}
-            </View>
-            </Animated.View>
+        <View style={styles.settingRow}>
+          <View style={styles.settingLabel}>
+            <COVER_TOGGLE_ICON size={16} color={theme.textSecondary} strokeWidth={1.8} />
+            <ThemedText>写真</ThemedText>
           </View>
-        </KeyboardAvoidingView>
-      </Modal>
+          <Switch
+            style={styles.switch}
+            value={viewMode.showCover}
+            onValueChange={(v) => updateActiveMode((m) => ({ ...m, showCover: v }))}
+          />
+        </View>
+        <View style={styles.settingRow}>
+          <View style={styles.settingLabel}>
+            <DIARY_TOGGLE_ICON size={16} color={theme.textSecondary} strokeWidth={1.8} />
+            <ThemedText>日記テキスト</ThemedText>
+          </View>
+          <Switch
+            style={styles.switch}
+            value={viewMode.showDiary}
+            onValueChange={(v) => updateActiveMode((m) => ({ ...m, showDiary: v }))}
+          />
+        </View>
+        <View style={styles.settingRow}>
+          <ThemedText>気分</ThemedText>
+          <Switch
+            style={styles.switch}
+            value={viewMode.showMark}
+            onValueChange={(v) => updateActiveMode((m) => ({ ...m, showMark: v }))}
+          />
+        </View>
+
+        {habits.length > 0 && (
+          <>
+            <ThemedText>習慣</ThemedText>
+            <View style={styles.chipRow}>
+              <ChoiceChip
+                role="switch"
+                label="すべて"
+                selected={viewMode.habits === 'all'}
+                onPress={() =>
+                  updateActiveMode((m) => ({ ...m, habits: m.habits === 'all' ? [] : 'all' }))
+                }
+              />
+              {habits.map(({ key, name }) => (
+                <ChoiceChip
+                  key={key}
+                  role="switch"
+                  icon={habitIcon(name)}
+                  label={name}
+                  accessibilityLabel={`${name} をカレンダーに表示`}
+                  selected={viewMode.habits === 'all' || viewMode.habits.includes(key)}
+                  onPress={() => toggleHabitInMode(key)}
+                />
+              ))}
+            </View>
+          </>
+        )}
+
+        {prefs.modes.length > 1 && (
+          <PillButton
+            size="small"
+            variant="plain"
+            destructive
+            label="このモードを削除"
+            onPress={() => updatePrefs((prev) => removeMode(prev, prev.activeMode))}
+          />
+        )}
+      </GlassSheet>
 
       <DayDrawer date={drawerDate} onClose={closeDrawer} />
     </ThemedView>
@@ -700,70 +563,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.two,
   },
-  todayGlass: {
-    height: 32,
-    borderRadius: 16,
-  },
-  actionGlass: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-  },
-  glassBtnInner: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: Spacing.two + 2,
-  },
   statusText: {
     textAlign: 'center',
     paddingVertical: Spacing.two,
   },
-  sheetFlex: {
-    flex: 1,
-  },
-  sheetFlexEnd: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  sheetBackdrop: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.35)',
-  },
   sheet: {
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
-    padding: Spacing.four,
-    paddingBottom: Spacing.five,
-    gap: Spacing.three,
+    paddingHorizontal: Spacing.four,
   },
-  modeChipRow: {
+  chipRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Spacing.two,
   },
-  modeChip: {
-    alignItems: 'center',
-    paddingVertical: Spacing.two + 2,
-    paddingHorizontal: Spacing.three,
-    minWidth: 64,
-    borderRadius: Radius.lg,
-  },
   modeNameInput: {
     minWidth: 160,
     paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.one + 2,
-    borderRadius: Radius.md,
-    fontSize: 15,
-  },
-  deleteModeBtn: {
-    alignSelf: 'center',
-    paddingVertical: Spacing.one,
-    paddingHorizontal: Spacing.three,
+    minHeight: 40,
+    borderRadius: Radius.field,
+    borderCurve: 'continuous',
+    fontSize: 16,
   },
   settingRow: {
     flexDirection: 'row',
@@ -774,19 +592,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
-  },
-  habitChipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.one,
-  },
-  chipToggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: Spacing.two,
-    paddingVertical: Spacing.one,
-    borderRadius: Spacing.four,
   },
   weekdayLabel: {
     flex: 1,

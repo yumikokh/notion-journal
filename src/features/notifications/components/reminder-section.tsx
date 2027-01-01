@@ -1,10 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { StyleSheet, Switch, View } from 'react-native';
 
+import { ChoiceChip } from '@/components/choice-chip';
 import { ThemedText } from '@/components/themed-text';
 import { TimeInline } from '@/components/time-inline';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useJournalFeatures } from '@/features/storage/use-journal-home';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -163,7 +164,6 @@ function WeekdayPicker({
   /** When true, only one weekday can be selected (weekly reminder). */
   single?: boolean;
 }) {
-  const theme = useTheme();
   const selected = new Set(value);
 
   const toggle = (day: Weekday) => {
@@ -184,30 +184,17 @@ function WeekdayPicker({
 
   return (
     <View style={styles.chipRow}>
-      {WEEKDAYS.map((d) => {
-        const on = selected.has(d.value);
-        return (
-          <Pressable
-            key={d.value}
-            onPress={() => toggle(d.value)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: on }}
-            style={[
-              styles.chip,
-              {
-                // Match calendar-screen's `chipToggle`: solid fill, no border,
-                // backgroundSelected (= theme-aware near-black) when on.
-                backgroundColor: on ? theme.backgroundSelected : theme.background,
-              },
-            ]}>
-            <ThemedText
-              type="smallBold"
-              themeColor={on ? 'text' : 'textSecondary'}>
-              {d.label}
-            </ThemedText>
-          </Pressable>
-        );
-      })}
+      {WEEKDAYS.map(({ value: day, label }) => (
+        <ChoiceChip
+          key={day}
+          label={label}
+          role={single ? 'radio' : 'switch'}
+          selected={selected.has(day)}
+          onPress={() => toggle(day)}
+          accessibilityLabel={`${label}曜日`}
+          style={styles.chip}
+        />
+      ))}
     </View>
   );
 }
@@ -224,7 +211,8 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   card: {
-    borderRadius: Spacing.two,
+    borderRadius: Radius.card,
+    borderCurve: 'continuous',
     padding: Spacing.three,
     gap: Spacing.three,
   },
@@ -239,15 +227,14 @@ const styles = StyleSheet.create({
   },
   chipRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.one,
+    justifyContent: 'space-between',
   },
+  // A circle each, so the whole week fits on one row.
   chip: {
-    minWidth: 36,
-    paddingVertical: Spacing.one,
-    paddingHorizontal: Spacing.two,
-    borderRadius: Spacing.four,
-    alignItems: 'center',
+    width: 38,
+    minHeight: 38,
+    borderRadius: 19,
+    paddingHorizontal: 0,
   },
   cardTitle: {
     fontWeight: '700',

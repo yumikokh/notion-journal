@@ -1,18 +1,19 @@
-import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
-import { Camera, Plus, X, type LucideIcon } from 'lucide-react-native';
+import { Camera, Plus, X } from 'lucide-react-native';
 import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Linking,
   Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { GlassIconButton } from '@/components/glass-icon-button';
 import { MarkdownView } from '@/components/markdown-view';
+import { PillButton } from '@/components/pill-button';
 import { SheetKeyboardView } from '@/components/sheet-keyboard-view';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -32,15 +33,13 @@ import { buildTimeline } from '@/features/today/timeline';
 import { usePost } from '@/features/today/use-post';
 import { useSummarizeDay } from '@/features/today/use-summarize-day';
 import { useTheme } from '@/hooks/use-theme';
+import { useTodayKey } from '@/hooks/use-today-key';
 import { formatDayHeading, parseDateKey } from '@/lib/date';
 
 import { DayCover, useCoverPicker } from './day-cover';
 import { DiaryCard } from './diary-card';
 import { FeelingChip } from './feeling-chip';
 import { HabitChecks } from './habit-checks';
-
-/** Liquid glass needs iOS 26+; older systems get solid-color fallbacks. */
-const glassOk = isLiquidGlassAvailable();
 
 type DayDrawerProps = {
   /** Date key (YYYY-MM-DD) of the day being viewed. `null` closes the drawer. */
@@ -68,6 +67,7 @@ export function DayDrawer({ date, onClose }: DayDrawerProps) {
  */
 export function DayDrawerContent({ date, onClose }: { date: string; onClose: () => void }) {
   const theme = useTheme();
+  const { bottom } = useSafeAreaInsets();
   const features = useJournalFeatures();
   const inNotion = useJournalHome() === 'notion';
   const habits = useHabits();
@@ -95,6 +95,7 @@ export function DayDrawerContent({ date, onClose }: { date: string; onClose: () 
     ]);
   };
 
+  const isThisYear = date.slice(0, 4) === useTodayKey().slice(0, 4);
   const pageId = inNotion ? entry.notionPageId : null;
   return (
     <ThemedView style={styles.flex}>
@@ -104,22 +105,38 @@ export function DayDrawerContent({ date, onClose }: { date: string; onClose: () 
             {entry.icon?.type === 'emoji' && (
               <ThemedText style={styles.titleIcon}>{entry.icon.emoji}</ThemedText>
             )}
-            <ThemedText style={styles.title} numberOfLines={1}>
-              {formatDayHeading(parseDateKey(date))}
-            </ThemedText>
-            {isFeeling(entry.feeling) && <FeelingChip feeling={entry.feeling} />}
+            <View style={styles.titleTexts}>
+              {!isThisYear && (
+                <ThemedText type="small" themeColor="textSecondary" style={styles.year}>
+                  {date.slice(0, 4)}年
+                </ThemedText>
+              )}
+              <ThemedText style={styles.title} numberOfLines={1}>
+                {formatDayHeading(parseDateKey(date))}
+              </ThemedText>
+            </View>
+            {isFeeling(entry.feeling) && (
+              <View>
+                <FeelingChip feeling={entry.feeling} />
+              </View>
+            )}
             {query.isFetching && (
               <ActivityIndicator size="small" color={theme.textSecondary} />
             )}
           </View>
           {!entry.coverUrl && !cover.uploading && (
-            <RoundButton icon={Camera} label="カバー写真を選ぶ" onPress={cover.pick} />
+            <GlassIconButton icon={Camera} label="カバー写真を選ぶ" onPress={cover.pick} />
           )}
-          <RoundButton icon={X} label="閉じる" onPress={onClose} />
+          <GlassIconButton icon={X} label="閉じる" onPress={onClose} />
         </View>
 
         <ScrollView
-          contentContainerStyle={styles.content}
+          // Runs on to the sheet's own edge, unless the composer is below it.
+          style={!adding && { marginBottom: -bottom }}
+          contentContainerStyle={[
+            styles.content,
+            { paddingBottom: 28 + (adding ? 0 : bottom) },
+          ]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
           showsVerticalScrollIndicator={false}>
@@ -187,29 +204,23 @@ export function DayDrawerContent({ date, onClose }: { date: string; onClose: () 
           )}
 
           {!adding && (
-            <Pressable
+            <PillButton
+              variant="secondary"
+              icon={Plus}
+              label="この日に追記"
               onPress={() => setAdding(true)}
-              accessibilityRole="button"
-              style={({ pressed }) => [
-                styles.add,
-                { borderColor: theme.backgroundSelected, opacity: pressed ? 0.6 : 1 },
-              ]}>
-              <Plus size={16} color={theme.text} strokeWidth={2} />
-              <ThemedText type="small">この日に追記</ThemedText>
-            </Pressable>
+            />
           )}
           {pageId && (
-            <Pressable
+            <PillButton
+              size="small"
+              variant="plain"
+              accessibilityRole="link"
+              label="Notion で開く"
               onPress={() =>
                 void Linking.openURL(`https://www.notion.so/${pageId.replace(/-/g, '')}`)
               }
-              accessibilityRole="link"
-              hitSlop={8}
-              style={styles.open}>
-              <ThemedText type="small" themeColor="textSecondary">
-                Notion で開く
-              </ThemedText>
-            </Pressable>
+            />
           )}
         </ScrollView>
 
@@ -227,27 +238,6 @@ export function DayDrawerContent({ date, onClose }: { date: string; onClose: () 
       </SheetKeyboardView>
       {cover.modal}
     </ThemedView>
-  );
-}
-
-type RoundButtonProps = { icon: LucideIcon; label: string; onPress: () => void };
-
-function RoundButton({ icon: Icon, label, onPress }: RoundButtonProps) {
-  const theme = useTheme();
-  return (
-    <GlassView
-      glassEffectStyle="regular"
-      isInteractive
-      style={[styles.glass, !glassOk && { backgroundColor: theme.backgroundElement }]}>
-      <Pressable
-        onPress={onPress}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        hitSlop={8}
-        style={styles.glassInner}>
-        <Icon size={16} color={theme.textSecondary} strokeWidth={2} />
-      </Pressable>
-    </GlassView>
   );
 }
 
@@ -274,42 +264,23 @@ const styles = StyleSheet.create({
     fontSize: 20,
     lineHeight: 32,
   },
-  title: {
+  titleTexts: {
     flexShrink: 1,
+  },
+  year: {
+    lineHeight: 16,
+  },
+  title: {
     fontSize: 24,
     lineHeight: 32,
     fontWeight: '700',
   },
-  glass: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-  },
-  glassInner: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   content: {
     paddingHorizontal: Spacing.four,
     paddingTop: 20,
-    paddingBottom: 28,
     gap: 20,
   },
   section: {
     gap: 6,
-  },
-  add: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
-    borderWidth: 1,
-    borderRadius: 999,
-  },
-  open: {
-    alignSelf: 'center',
   },
 });

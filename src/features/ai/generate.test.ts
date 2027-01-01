@@ -11,10 +11,10 @@ import {
   loadStyleForAi,
   splitInHalf,
   summarizeText,
-  withoutFiles,
 } from './generate';
+import { withoutFiles } from './without-files';
 import { aiProvider, forgetClaudeKey, switchToClaude, switchToDevice } from './provider';
-import { saveWritingStyle } from './writing-style';
+import { resetWritingStyleCache, saveWritingStyle } from './writing-style';
 
 jest.mock('@/lib/on-device-ai', () => ({
   askDevice: jest.fn(),
@@ -36,6 +36,7 @@ const KEY = 'sk-ant-test';
 beforeEach(async () => {
   await AsyncStorage.clear();
   aiProvider.reset();
+  resetWritingStyleCache();
   mockKeychain.clear();
   device.mockReset().mockResolvedValue('iPhoneから');
   claude.mockReset().mockResolvedValue('Claudeから');
@@ -60,11 +61,11 @@ describe('which AI is asked', () => {
   });
 
   it('leaves out of the style what the phone cannot follow, until Claude writes', async () => {
-    await saveWritingStyle({ tone: 'polite', length: 'long', wish: '「ぼく」と書く' });
-    const forPhone = { tone: 'polite', length: null, wish: '' };
+    await saveWritingStyle({ tone: 'polite', length: 'long', rules: ['「ぼく」と書く'] });
+    const forPhone = { tone: 'polite', length: null, rules: [] };
     await expect(loadStyleForAi()).resolves.toEqual(forPhone);
     await switchToClaude(KEY);
-    await expect(loadStyleForAi()).resolves.toMatchObject({ length: 'long', wish: '「ぼく」と書く' });
+    await expect(loadStyleForAi()).resolves.toMatchObject({ length: 'long', rules: ['「ぼく」と書く'] });
     await switchToDevice();
     await expect(loadStyleForAi()).resolves.toEqual(forPhone);
   });

@@ -136,7 +136,7 @@ describe('asking for an AI draft', () => {
   it('asks for the style of the user, under the same headings', async () => {
     ask.mockResolvedValue(answer);
     await draftWeek(material, habits);
-    await draftWeek(material, habits, { tone: 'plain', length: 'long', wish: '名前は書かない' });
+    await draftWeek(material, habits, { tone: 'plain', length: 'long', rules: ['名前は書かない'] });
     const [usual, own] = ask.mock.calls.map(([instructions]) => instructions);
     expect(usual).toMatch('やわらかい「です・ます」で書く');
     expect(usual).toMatch('流れを2〜3文で');

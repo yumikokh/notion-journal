@@ -4,8 +4,9 @@ import { SaveFormat, manipulateAsync } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
+import { GlassIconButton } from '@/components/glass-icon-button';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import type { MonthEntry, TodayEntrySnapshot } from '@/features/notion/types';
@@ -110,62 +111,44 @@ export function DayCover({ entry, picker }: DayCoverProps) {
         </ThemedText>
       )}
       {uri && (
-        <Pressable
-          onPress={picker.pick}
-          disabled={picker.uploading}
-          accessibilityRole="button"
-          accessibilityLabel="カバー写真を変更"
-          style={styles.wrap}>
-          <CoverImage
-            source={coverImageSource(uri)}
-            style={styles.image}
-            contentFit="cover"
-            transition={150}
+        <View>
+          <Pressable
+            onPress={picker.pick}
+            disabled={picker.uploading}
+            accessibilityRole="button"
+            accessibilityLabel="カバー写真を変更">
+            <CoverImage
+              source={coverImageSource(uri)}
+              style={styles.image}
+              contentFit="cover"
+              transition={150}
+            />
+          </Pressable>
+          <GlassIconButton
+            onDark
+            icon={Trash2}
+            label="カバー写真を削除"
+            busy={picker.uploading || removeCover.isPending}
+            onPress={confirmRemove}
+            style={styles.remove}
           />
-          {picker.uploading ? (
-            <View style={[styles.badge, styles.uploading]}>
-              <ActivityIndicator size="small" color="#ffffff" />
-            </View>
-          ) : (
-            <Pressable
-              onPress={confirmRemove}
-              disabled={removeCover.isPending}
-              accessibilityRole="button"
-              accessibilityLabel="カバー写真を削除"
-              hitSlop={8}
-              style={({ pressed }) => [styles.badge, { opacity: pressed ? 0.7 : 1 }]}>
-              <Trash2 size={16} color="#ffffff" strokeWidth={2} />
-            </Pressable>
-          )}
-        </Pressable>
+        </View>
       )}
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: {
-    borderRadius: Radius.lg,
-    overflow: 'hidden',
-  },
   image: {
+    borderRadius: Radius.card,
+    borderCurve: 'continuous',
     width: '100%',
     aspectRatio: 16 / 9,
     backgroundColor: '#00000010',
   },
-  badge: {
+  remove: {
     position: 'absolute',
     top: Spacing.two,
     left: Spacing.two,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(0,0,0,0.55)',
-  },
-  uploading: {
-    left: undefined,
-    right: Spacing.two,
   },
 });

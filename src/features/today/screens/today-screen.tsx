@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -42,12 +42,20 @@ export function TodayScreen() {
   const post = usePost(todayKey);
   const timeline = buildTimeline(posts, events.data ?? []);
 
-  // The composer rides on the keyboard, and rests above the tab bar when
-  // there is none.
+  // The composer floats over the timeline. It rides on the keyboard, and
+  // rests above the tab bar when there is none.
+  const [composerHeight, setComposerHeight] = useState(0);
   const keyboard = useAnimatedKeyboard();
   const composerStyle = useAnimatedStyle(() => ({
-    paddingBottom: Math.max(keyboard.height.value, insets.bottom),
+    transform: [{ translateY: -Math.max(keyboard.height.value, insets.bottom) }],
   }));
+  /** Lets the last post scroll clear of it. */
+  const spacerStyle = useAnimatedStyle(() => ({
+    height: composerHeight + Math.max(keyboard.height.value, insets.bottom),
+  }));
+  // Only a new post glides in. The keyboard changes the length on every
+  // frame, and has to be kept up with.
+  const posted = useRef(false);
 
   return (
     <ThemedView style={styles.flex}>
@@ -60,7 +68,10 @@ export function TodayScreen() {
           keyboardDismissMode="interactive"
           showsVerticalScrollIndicator={false}
           // New posts land at the bottom; keep them in view.
-          onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
+          onContentSizeChange={() => {
+            scrollRef.current?.scrollToEnd({ animated: posted.current });
+            posted.current = false;
+          }}
           onLayout={() => scrollRef.current?.scrollToEnd({ animated: false })}
           refreshControl={
             <RefreshControl
@@ -113,12 +124,18 @@ export function TodayScreen() {
               </ThemedText>
             )
           )}
+          <Animated.View style={spacerStyle} />
         </ScrollView>
 
-        <Animated.View style={composerStyle}>
+        <Animated.View
+          style={[styles.composer, composerStyle]}
+          onLayout={(event) => setComposerHeight(event.nativeEvent.layout.height)}>
           <Composer
             showFeelings={feelings}
-            onSubmit={post}
+            onSubmit={(input) => {
+              posted.current = true;
+              post(input);
+            }}
           />
         </Animated.View>
       </SafeAreaView>
@@ -133,8 +150,13 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: Spacing.four,
     paddingTop: 12,
-    paddingBottom: 8,
     gap: 12,
+  },
+  composer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   titleRow: {
     flexDirection: 'row',

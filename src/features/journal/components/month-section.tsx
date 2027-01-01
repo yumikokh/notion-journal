@@ -177,7 +177,7 @@ function DayCell({
             type="small"
             style={[
               styles.dateNumber,
-              { color: isToday ? '#ffffff' : dateColor },
+              { color: isToday ? theme.background : dateColor },
               cover && !isToday && styles.dateNumberOverCover,
             ]}>
             {cell.date.getDate()}

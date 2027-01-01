@@ -28,7 +28,7 @@ export function DeviceSection() {
         </View>
         <PillButton label="Notionへ移す" onPress={() => router.push('/move-to-notion')} />
         <PillButton
-          variant="outlined"
+          variant="secondary"
           label="ファイルに書き出す"
           busy={exportJournal.isPending}
           onPress={() => exportJournal.mutate()}
@@ -48,7 +48,8 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   card: {
-    borderRadius: Radius.sm,
+    borderRadius: Radius.card,
+    borderCurve: 'continuous',
     padding: Spacing.three,
     gap: Spacing.three,
   },

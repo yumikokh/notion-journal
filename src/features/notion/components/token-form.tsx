@@ -16,6 +16,7 @@ export function TokenForm({ onConnected }: { onConnected?: () => void }) {
   const theme = useTheme();
   const { connectToken } = useNotionConnection();
   const [token, setToken] = useState('');
+  const connect = () => connectToken.mutate(token, { onSuccess: onConnected });
 
   return (
     <View style={styles.form}>
@@ -42,10 +43,14 @@ export function TokenForm({ onConnected }: { onConnected?: () => void }) {
         secureTextEntry
         autoCapitalize="none"
         autoCorrect={false}
+        // The keyboard covers the button on a small screen.
+        returnKeyType="go"
+        enablesReturnKeyAutomatically
+        onSubmitEditing={connect}
         placeholder="ntn_…"
         placeholderTextColor={theme.textSecondary}
         accessibilityLabel="インテグレーションのシークレット"
-        style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}
+        style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundSelected }]}
       />
       {connectToken.error && (
         <ThemedText type="small" style={{ color: theme.danger }} selectable>
@@ -56,7 +61,7 @@ export function TokenForm({ onConnected }: { onConnected?: () => void }) {
         label="接続"
         disabled={token.trim() === ''}
         busy={connectToken.isPending}
-        onPress={() => connectToken.mutate(token, { onSuccess: onConnected })}
+        onPress={connect}
       />
       <ThemedText type="small" themeColor="textSecondary">
         シークレットはこの端末のキーチェーンにだけ保存します。
@@ -74,7 +79,8 @@ const styles = StyleSheet.create({
   },
   input: {
     padding: Spacing.three,
-    borderRadius: Radius.sm,
+    borderRadius: Radius.field,
+    borderCurve: 'continuous',
     fontSize: 16,
   },
 });

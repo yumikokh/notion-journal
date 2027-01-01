@@ -94,14 +94,7 @@ export function AiChoiceCard() {
           <ThemedText type="small" themeColor="textSecondary" style={styles.flex}>
             APIキーは、このiPhoneのキーチェーンに保存してあります。
           </ThemedText>
-          <Pressable
-            onPress={confirmForget}
-            accessibilityRole="button"
-            style={[styles.button, { backgroundColor: theme.background }]}>
-            <ThemedText type="smallBold" themeColor="textSecondary">
-              キーを消す
-            </ThemedText>
-          </Pressable>
+          <PillButton size="small" variant="secondary" label="キーを消す" onPress={confirmForget} />
         </View>
       )}
     </View>
@@ -145,7 +138,7 @@ function Option({
  * button that lets it. Keep it in step with what `generate()` sends.
  */
 const TERMS = [
-  ['送るもの', 'まとめる日や週に書いたこと（気分・習慣・DIARYを含む）、カレンダーの予定、設定に書いたAIへの希望や指示。写真やファイルは送りません。'],
+  ['送るもの', 'まとめる日や週に書いたこと（気分・習慣・DIARYを含む）、カレンダーの予定、「文章の書き方」に書いた自分のルールや指示。写真やファイルは送りません。'],
   ['送り先', 'Claudeを作っている米国の会社、Anthropic。このiPhoneから直接送り、Nikkiの開発者には届きません。'],
   ['送るとき', '「まとめる」や「AIで下書き」を押したとき。「毎日自動でまとめる」がオンなら、毎日自動でも送ります。'],
   ['送ったあと', '30日残り、そのあと消えます。規約違反が疑われたものは最長2年残り、Anthropicの担当者が読むことがあります。AIの学習には使われません。'],
@@ -242,7 +235,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   card: {
-    borderRadius: Spacing.two,
+    borderRadius: Radius.card,
+    borderCurve: 'continuous',
     padding: Spacing.three,
     gap: Spacing.three,
   },
@@ -269,17 +263,13 @@ const styles = StyleSheet.create({
   },
   input: {
     padding: Spacing.three,
-    borderRadius: Radius.sm,
+    borderRadius: Radius.field,
+    borderCurve: 'continuous',
     fontSize: 16,
   },
   keyRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
-  },
-  button: {
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    borderRadius: Spacing.two,
   },
 });

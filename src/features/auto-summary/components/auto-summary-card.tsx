@@ -4,7 +4,7 @@ import { StyleSheet, Switch, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { TimeInline } from '@/components/time-inline';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { formatTimeLabel } from '@/features/today/post';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDayHeading, parseDateKey } from '@/lib/date';
@@ -92,7 +92,8 @@ function formatWrittenAt(date: Date): string {
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: Spacing.two,
+    borderRadius: Radius.card,
+    borderCurve: 'continuous',
     padding: Spacing.three,
     gap: Spacing.three,
   },

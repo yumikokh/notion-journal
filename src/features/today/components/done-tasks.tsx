@@ -49,9 +49,10 @@ export function DoneTasksBar({ tasks }: { tasks: DayTask[] }) {
 
 const styles = StyleSheet.create({
   bar: {
-    borderRadius: Radius.sm,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
+    borderRadius: Radius.card,
+    borderCurve: 'continuous',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     gap: 9,
   },
   barHeader: {

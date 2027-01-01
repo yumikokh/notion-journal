@@ -11,6 +11,7 @@ import { useReminderSync } from '@/features/notifications/use-reminder-sync';
 import { useOutboxSync } from '@/features/outbox/instance';
 import { PaletteProvider } from '@/features/settings/palette-context';
 import { useSetupState } from '@/features/storage/use-journal-home';
+import { useTheme } from '@/hooks/use-theme';
 import { persistOptions, queryClient, retryFailedQueries } from '@/lib/query-client';
 
 export default function RootLayout() {
@@ -23,25 +24,41 @@ export default function RootLayout() {
         <PaletteProvider>
           <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
             {/* Reading the Keychain takes a moment; don't flash onboarding. */}
-            {setup !== 'loading' && (
-              <Stack screenOptions={{ headerShown: false }}>
-                <Stack.Protected guard={setup === 'ready'}>
-                  <Stack.Screen name="(tabs)" />
-                  <Stack.Screen name="journal-list" />
-                  <Stack.Screen name="design" />
-                  <Stack.Screen name="move-to-notion" />
-                </Stack.Protected>
-                <Stack.Protected guard={setup !== 'ready'}>
-                  <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
-                </Stack.Protected>
-              </Stack>
-            )}
+            {setup !== 'loading' && <Screens ready={setup === 'ready'} />}
             {setup === 'ready' && <BackgroundWork />}
             <StatusBar style="auto" />
           </ThemeProvider>
         </PaletteProvider>
       </PersistQueryClientProvider>
     </GestureHandlerRootView>
+  );
+}
+
+function Screens({ ready }: { ready: boolean }) {
+  const theme = useTheme();
+  // The system draws the bar, so its back button is real glass.
+  const titled = (title: string) => ({
+    title,
+    headerShown: true,
+    headerTransparent: true,
+    headerTintColor: theme.text,
+    headerTitleStyle: { color: theme.text },
+    headerBackButtonDisplayMode: 'minimal' as const,
+  });
+  return (
+    <Stack
+      screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.background } }}>
+      <Stack.Protected guard={ready}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="journal-list" />
+        <Stack.Screen name="design" options={titled('デザイン')} />
+        <Stack.Screen name="writing-style" options={titled('文章の書き方')} />
+        <Stack.Screen name="move-to-notion" />
+      </Stack.Protected>
+      <Stack.Protected guard={!ready}>
+        <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
+      </Stack.Protected>
+    </Stack>
   );
 }
 

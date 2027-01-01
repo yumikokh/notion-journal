@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 
+import { PillButton } from '@/components/pill-button';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useOutbox } from '@/features/outbox/instance';
@@ -78,8 +79,8 @@ function ConnectionCard() {
           <ActivityIndicator color={theme.textSecondary} />
         ) : (
           <>
-            <SmallButton label="つなぎ直す" onPress={reconnect} />
-            <SmallButton label="解除" onPress={confirmDisconnect} />
+            <PillButton size="small" variant="secondary" label="つなぎ直す" onPress={reconnect} />
+            <PillButton size="small" variant="secondary" destructive label="解除" onPress={confirmDisconnect} />
           </>
         )}
       </View>
@@ -93,24 +94,6 @@ function ConnectionCard() {
   );
 }
 
-function SmallButton({ label, onPress }: { label: string; onPress: () => void }) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      hitSlop={6}
-      style={({ pressed }) => [
-        styles.button,
-        { backgroundColor: theme.background, opacity: pressed ? 0.6 : 1 },
-      ]}>
-      <ThemedText type="smallBold" themeColor="textSecondary">
-        {label}
-      </ThemedText>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
@@ -119,7 +102,8 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   card: {
-    borderRadius: Radius.sm,
+    borderRadius: Radius.card,
+    borderCurve: 'continuous',
     padding: Spacing.three,
     gap: Spacing.three,
   },
@@ -127,10 +111,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
-  },
-  button: {
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    borderRadius: Radius.sm,
   },
 });

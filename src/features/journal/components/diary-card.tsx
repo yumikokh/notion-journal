@@ -1,7 +1,8 @@
 import { Sparkles } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 
+import { PillButton } from '@/components/pill-button';
 import { ThemedText } from '@/components/themed-text';
 import { Radius } from '@/constants/theme';
 import { outbox } from '@/features/outbox/instance';
@@ -49,26 +50,16 @@ export function DiaryCard({ date, value, summarize }: DiaryCardProps) {
           DIARY
         </ThemedText>
         {summarize && (
-          <Pressable
-            onPress={summarize.run}
-            disabled={!summarize.ready || summarize.busy}
-            accessibilityRole="button"
+          <PillButton
+            size="small"
+            variant="secondary"
+            icon={Sparkles}
+            label={summarize.busy ? 'まとめ中' : value.trim() ? 'まとめ直す' : 'まとめる'}
             accessibilityLabel="タイムラインからDIARYをまとめる"
-            accessibilityState={{ disabled: !summarize.ready, busy: summarize.busy }}
-            hitSlop={12}
-            style={({ pressed }) => [
-              styles.summarize,
-              { opacity: !summarize.ready ? 0.35 : pressed ? 0.6 : 1 },
-            ]}>
-            {summarize.busy ? (
-              <ActivityIndicator size="small" color={theme.textSecondary} />
-            ) : (
-              <Sparkles size={12} color={theme.textSecondary} strokeWidth={2} />
-            )}
-            <ThemedText style={styles.summarizeText} themeColor="textSecondary">
-              {summarize.busy ? 'まとめ中' : value.trim() ? 'まとめ直す' : 'まとめる'}
-            </ThemedText>
-          </Pressable>
+            disabled={!summarize.ready}
+            busy={summarize.busy}
+            onPress={summarize.run}
+          />
         )}
       </View>
       <TextInput
@@ -91,7 +82,8 @@ export function DiaryCard({ date, value, summarize }: DiaryCardProps) {
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: Radius.sm,
+    borderRadius: Radius.card,
+    borderCurve: 'continuous',
     paddingHorizontal: 16,
     paddingVertical: 14,
     gap: 6,
@@ -105,15 +97,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 16,
     fontWeight: '700',
-  },
-  summarize: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  summarizeText: {
-    fontSize: 12,
-    lineHeight: 16,
   },
   input: {
     padding: 0,

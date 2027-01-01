@@ -1,3 +1,4 @@
+import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { ArrowUp } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
@@ -5,7 +6,10 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { FEELINGS, FEELING_LABELS, type Feeling } from '@/features/journal/feelings';
 import { useFeelingColors } from '@/features/journal/use-feeling-colors';
-import { useTheme } from '@/hooks/use-theme';
+import { useSoftFill, useTheme } from '@/hooks/use-theme';
+
+/** Liquid glass needs iOS 26+; older systems get solid-color fallbacks. */
+const glassOk = isLiquidGlassAvailable();
 
 type ComposerProps = {
   /** False when the user's database has no mood column. */
@@ -26,6 +30,7 @@ export function Composer({
   onSubmit,
 }: ComposerProps) {
   const theme = useTheme();
+  const softFill = useSoftFill();
   const chipColor = useFeelingColors();
   const [feeling, setFeeling] = useState<Feeling | null>(null);
   const [text, setText] = useState('');
@@ -39,7 +44,9 @@ export function Composer({
   };
 
   return (
-    <View style={[styles.root, { borderTopColor: theme.backgroundElement }]}>
+    <GlassView
+      glassEffectStyle="regular"
+      style={[styles.panel, !glassOk && { backgroundColor: theme.backgroundElement }]}>
       {showFeelings && (
         <View style={styles.feelings}>
           {FEELINGS.map((option) => {
@@ -52,15 +59,19 @@ export function Composer({
                 accessibilityRole="button"
                 accessibilityLabel={`気分 ${FEELING_LABELS[option]}`}
                 accessibilityState={{ selected }}
-                hitSlop={{ top: 6, bottom: 6 }}
+                hitSlop={{ top: 6, bottom: 3 }}
                 style={[
                   styles.feeling,
-                  { backgroundColor: selected ? chip.background : theme.backgroundElement },
+                  // The ring, because a gray mood alone looks switched off.
+                  selected
+                    ? { backgroundColor: chip.background, borderColor: chip.text }
+                    : { backgroundColor: softFill },
                 ]}>
                 <ThemedText
+                  numberOfLines={1}
                   style={[
                     styles.feelingText,
-                    { color: selected ? chip.text : theme.textSecondary },
+                    { color: selected ? chip.text : theme.text },
                     selected && styles.feelingTextSelected,
                   ]}>
                   {option}
@@ -79,45 +90,54 @@ export function Composer({
           placeholder={placeholder}
           placeholderTextColor={theme.textSecondary}
           accessibilityLabel="投稿の本文"
-          style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}
+          style={[styles.input, { color: theme.text }]}
         />
         <Pressable
           onPress={submit}
           disabled={!ready}
+          hitSlop={4}
           accessibilityRole="button"
           accessibilityLabel="投稿する"
           accessibilityState={{ disabled: !ready }}
           style={({ pressed }) => [
             styles.send,
             {
-              backgroundColor: ready ? theme.text : theme.backgroundSelected,
+              backgroundColor: ready ? theme.text : softFill,
               opacity: pressed ? 0.7 : 1,
             },
           ]}>
-          <ArrowUp size={20} color={theme.background} strokeWidth={2.5} />
+          <ArrowUp
+            size={20}
+            color={ready ? theme.background : theme.textSecondary}
+            strokeWidth={2.5}
+          />
         </Pressable>
       </View>
-    </View>
+    </GlassView>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
-    borderTopWidth: 1,
-    paddingTop: 8,
-    paddingBottom: 8,
-    gap: 8,
+  panel: {
+    marginHorizontal: 12,
+    marginBottom: 8,
+    padding: 8,
+    gap: 6,
+    borderRadius: 28,
+    borderCurve: 'continuous',
   },
   feelings: {
     flexDirection: 'row',
     gap: 6,
-    paddingHorizontal: 16,
   },
   feeling: {
     flex: 1,
     alignItems: 'center',
-    paddingVertical: 5,
-    borderRadius: 8,
+    justifyContent: 'center',
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
   },
   feelingText: {
     fontSize: 13,
@@ -131,14 +151,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: 8,
-    paddingHorizontal: 16,
   },
   input: {
     flex: 1,
     minHeight: 40,
     maxHeight: 130,
-    borderRadius: 20,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingTop: 9,
     paddingBottom: 9,
     fontSize: 16,
