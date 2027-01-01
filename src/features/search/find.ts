@@ -28,6 +28,27 @@ export function fold(text: string): string {
     );
 }
 
+/**
+ * The ways a word may have been written, for a search that doesn't know that
+ * they are the same.
+ */
+export function spellings(word: string): string[] {
+  const plain = word.normalize('NFKC');
+  const katakana = plain.replace(/[\u3041-\u3096\u309d\u309e]/g, (char) =>
+    String.fromCharCode(char.charCodeAt(0) + 0x60),
+  );
+  return [
+    ...new Set([
+      word,
+      plain,
+      fold(plain),
+      katakana,
+      plain.toUpperCase(),
+      plain.charAt(0).toUpperCase() + plain.slice(1).toLowerCase(),
+    ]),
+  ];
+}
+
 /** The words of a query; all of them have to be there. */
 export function searchTerms(query: string): string[] {
   return [...new Set(fold(query).split(/\s+/).filter((term) => term !== ''))];

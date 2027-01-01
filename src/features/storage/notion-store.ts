@@ -16,16 +16,44 @@ import {
 } from '@/features/notion/reflection-api';
 import { loadNotionMapping } from '@/features/notion/mapping-config';
 import { getNotionClient, withDaily, withReflection } from '@/features/notion/session';
-import { listSearchPages, readSearchBody, searchSources } from '@/features/search/notion-pages';
+import {
+  dailyKey,
+  dayPage,
+  readSearchBody,
+  reflectionKey,
+  searchSources,
+  sourceKeys,
+} from '@/features/search/notion-pages';
+import type { TextWriter } from '@/features/search/text-index';
 
 import { openTextIndex } from './device-db';
 import type { JournalStore } from './journal-store';
+
+/** Keep what is read anyway for the search, which then needn't ask for it. */
+async function noting<T>(
+  read: () => Promise<T>,
+  note: (write: TextWriter, found: T) => Promise<void>,
+): Promise<T> {
+  const index = await openTextIndex().catch(() => null);
+  const write = index?.writer();
+  const found = await read();
+  // The search is an extra here; it must not get in the way of reading.
+  if (write) await note(write, found).catch(() => {});
+  return found;
+}
 
 /** The journal in the user's Notion, through whatever is connected and mapped right now. */
 export const notionStore: JournalStore = {
   readDay: (date) =>
     withDaily(async (client, daily) => {
-      const day = await fetchDay(client, daily, date);
+      const day = await noting(
+        () => fetchDay(client, daily, date),
+        async (write, found) => {
+          const page = found && dayPage(found.page, daily);
+          if (!found) await write.removeDate(dailyKey(daily), date);
+          else if (page) await write.page(page, found.bodyMarkdown);
+        },
+      );
       return day ? pageToSnapshot(day.page, day.bodyMarkdown, date, daily) : emptySnapshot(date);
     }),
   readEntries: (start, end) =>
@@ -40,25 +68,45 @@ export const notionStore: JournalStore = {
   removeCover: async ({ pageId }) => removeCover(await getNotionClient(), pageId),
 
   readReflection: (range) =>
-    withReflection((client, reflection) => fetchWeeklyReflection(client, reflection, range)),
+    withReflection((client, reflection) =>
+      noting(
+        () => fetchWeeklyReflection(client, reflection, range),
+        async (write, found) => {
+          if (!found) await write.removeDate(reflectionKey(reflection), range.start);
+        },
+      ),
+    ),
   readReflectionDates: () => withReflection(fetchReflectionDates),
   saveReflection: (range, fields, summary) =>
     withReflection((client, reflection) =>
       saveWeeklyReflection(client, reflection, range, fields, summary),
     ),
 
-  // Notion can only search titles, so the texts are searched on this device.
   readTexts: async () => {
     const [index, mapping] = await Promise.all([openTextIndex(), loadNotionMapping()]);
-    return index.read(searchSources(mapping));
+    return index.read(sourceKeys(mapping));
   },
-  refreshTexts: (onProgress) =>
+  refreshTexts: (options) =>
     withDaily(async (client) => {
       const [index, mapping] = await Promise.all([openTextIndex(), loadNotionMapping()]);
       await index.refresh({
-        list: () => listSearchPages(client, mapping),
+        ...options,
+        sources: searchSources(client, mapping),
         readBody: (pageId) => readSearchBody(client, pageId),
-        onProgress,
       });
+    }),
+  findTexts: (words, cursor) =>
+    withDaily(async (client) => {
+      const [index, mapping] = await Promise.all([openTextIndex(), loadNotionMapping()]);
+      const write = index.writer();
+      const next = await Promise.all(
+        searchSources(client, mapping).map(async (source, i) => {
+          if (cursor && !cursor[i]) return null;
+          const found = await source.find(words, cursor?.[i] ?? undefined);
+          await write.list(found.pages);
+          return found.next;
+        }),
+      );
+      return next.some((at) => at !== null) ? next : null;
     }),
 };

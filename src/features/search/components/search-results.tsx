@@ -1,5 +1,5 @@
 import { useIsFocused, useRouter } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 
 import { PillButton } from '@/components/pill-button';
@@ -9,20 +9,21 @@ import { DayDrawer } from '@/features/journal/components/day-drawer';
 import { describeError } from '@/features/notion/describe-error';
 import { useTheme } from '@/hooks/use-theme';
 
-import { findTexts, searchTerms, type SearchableText } from '../find';
-import { useJournalTexts } from '../use-journal-texts';
+import type { SearchableText } from '../find';
+import { useJournalSearch } from '../use-journal-search';
 import { ResultRow } from './result-row';
 
-/** Catching up on fewer pages than this is over before it could be read about. */
-const WORTH_MENTIONING = 10;
+const formatDay = (date: string) => {
+  const [year, month, day] = date.split('-').map(Number);
+  return `${year}年${month}月${day}日`;
+};
 
 /** What was found for the words in the search field, and how complete that is. */
 export function SearchResults({ query }: { query: string }) {
   const theme = useTheme();
   const router = useRouter();
-  const { texts, loading, refresh, progress } = useJournalTexts(useIsFocused());
-  const terms = useMemo(() => searchTerms(query), [query]);
-  const results = useMemo(() => findTexts(texts, terms), [texts, terms]);
+  const search = useJournalSearch(query, useIsFocused());
+  const { terms, results, searching, unreadUpTo, readMore, error } = search;
   const [openDate, setOpenDate] = useState<string | null>(null);
 
   const open = useCallback(
@@ -33,10 +34,7 @@ export function SearchResults({ query }: { query: string }) {
     [router],
   );
 
-  const reading = progress !== null && progress.total >= WORTH_MENTIONING;
-  /** Nothing to look through yet, and the first texts are on their way. */
-  const starting = texts.length === 0 && !reading && (loading || refresh.isFetching);
-
+  const spinner = <ActivityIndicator size="small" color={theme.textSecondary} />;
   return (
     <>
       <FlatList
@@ -48,47 +46,62 @@ export function SearchResults({ query }: { query: string }) {
         data={results}
         keyExtractor={(result) => `${result.kind}/${result.date}`}
         renderItem={({ item }) => <ResultRow result={item} terms={terms} onPress={open} />}
+        onEndReached={search.showMore}
         ListHeaderComponent={
           <View style={styles.header}>
-            {reading && (
-              <View style={styles.reading}>
-                <ActivityIndicator size="small" color={theme.textSecondary} />
-                <ThemedText type="small" themeColor="textSecondary" style={styles.flex}>
-                  Notionから読み込み中（{progress.done} / {progress.total}
-                  ）。読み終えた分から探しています。
-                </ThemedText>
-              </View>
-            )}
-            {refresh.isError && !refresh.isFetching && (
+            {error && (
               <View style={[styles.notice, { backgroundColor: theme.accentSoft }]}>
                 <ThemedText type="small">
-                  {describeError(refresh.error)}
-                  {texts.length > 0 && '前に読み込んだ分から探しています。'}
+                  {describeError(error)}
+                  {search.hasTexts && '前に読み込んだ分から探しています。'}
                 </ThemedText>
                 <PillButton
                   size="small"
                   variant="secondary"
                   label="もう一度読み込む"
-                  onPress={() => void refresh.refetch()}
+                  onPress={search.retry}
                 />
               </View>
             )}
-            {starting ? (
-              <ActivityIndicator color={theme.textSecondary} style={styles.message} />
-            ) : terms.length === 0 ? (
+            {terms.length === 0 ? (
               <ThemedText themeColor="textSecondary" style={styles.message}>
                 日記と投稿、ふりかえりの本文から探せます
               </ThemedText>
-            ) : results.length === 0 ? (
+            ) : results.length > 0 ? (
+              <View style={styles.count}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {results.length}件{search.hasMore && '以上'}
+                </ThemedText>
+                {searching && spinner}
+              </View>
+            ) : searching ? (
+              <View style={styles.message}>{spinner}</View>
+            ) : (
               <ThemedText themeColor="textSecondary" style={styles.message}>
                 「{query.trim()}」は見つかりませんでした。
               </ThemedText>
-            ) : (
-              <ThemedText type="small" themeColor="textSecondary">
-                {results.length}件
-              </ThemedText>
             )}
           </View>
+        }
+        ListFooterComponent={
+          terms.length > 0 && unreadUpTo ? (
+            <View style={styles.footer}>
+              <ThemedText type="small" themeColor="textSecondary" style={styles.centered}>
+                {formatDay(unreadUpTo)}以前の本文は、まだ探していません。
+              </ThemedText>
+              <PillButton
+                size="small"
+                variant="secondary"
+                label={
+                  readMore.progress
+                    ? `読み込み中（${readMore.progress.done} / ${readMore.progress.total}）`
+                    : 'もっと前も読み込む'
+                }
+                disabled={readMore.busy}
+                onPress={readMore.start}
+              />
+            </View>
+          ) : null
         }
       />
       <DayDrawer date={openDate} onClose={() => setOpenDate(null)} />
@@ -97,9 +110,6 @@ export function SearchResults({ query }: { query: string }) {
 }
 
 const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
   content: {
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.two,
@@ -109,10 +119,18 @@ const styles = StyleSheet.create({
   header: {
     gap: 12,
   },
-  reading: {
+  count: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
+  },
+  footer: {
+    alignItems: 'center',
+    gap: 12,
+    paddingTop: Spacing.three,
+  },
+  centered: {
+    textAlign: 'center',
   },
   notice: {
     borderRadius: Radius.card,

@@ -41,7 +41,11 @@ const mockEvents = jest.fn<() => Promise<CalendarEvent[]>>();
 jest.mock('@/features/calendar/use-day-events', () => ({ readDayEvents: () => mockEvents() }));
 
 let mockDevice: DeviceStore;
-jest.mock('@/features/storage/device-db', () => ({ openDeviceStore: async () => mockDevice }));
+jest.mock('@/features/storage/device-db', () => ({
+  openDeviceStore: async () => mockDevice,
+  // The search has no part in this, and nothing here may depend on it.
+  openTextIndex: () => Promise.reject(new Error('no search')),
+}));
 const mockReschedule = jest.fn<() => Promise<void>>();
 jest.mock('@/features/notifications/reschedule-from-cache', () => ({
   rescheduleFromCache: () => mockReschedule(),

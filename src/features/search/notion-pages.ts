@@ -13,112 +13,158 @@ import type { NotionPage } from '@/features/notion/types';
 import { weekStartOf } from '@/features/reflect/week-range';
 import { mappedFields, reflectionDate } from '@/features/reflect/weekly-reflection';
 
-import type { SearchPage } from './text-index';
+import { spellings } from './find';
+import type { SearchPage, SearchSource } from './text-index';
 
-/** Hundred pages each: far more days than a life has. */
+/** A hundred pages each: far more days than a life has. */
 const MAX_REQUESTS = 400;
 
 /** The database and the columns read from it: a change in either means other texts. */
-function dailySource({ dataSourceId, properties: { date, feeling, diary } }: DailyMapping): string {
+export function dailyKey({ dataSourceId, properties }: DailyMapping): string {
+  const { date, feeling, diary } = properties;
   return JSON.stringify([dataSourceId, date, feeling, diary]);
 }
 
-function reflectionSource({ dataSourceId, properties, weeklyType }: ReflectionMapping): string {
+export function reflectionKey({ dataSourceId, properties, weeklyType }: ReflectionMapping): string {
   return JSON.stringify([dataSourceId, properties, weeklyType]);
 }
 
 /** The sources the current mapping reads through. */
-export function searchSources({ daily, reflection }: NotionMapping): string[] {
-  return [daily && dailySource(daily), reflection && reflectionSource(reflection)].filter(
-    (source) => source !== null,
+export function sourceKeys({ daily, reflection }: NotionMapping): string[] {
+  return [daily && dailyKey(daily), reflection && reflectionKey(reflection)].filter(
+    (key) => key !== null,
   );
 }
 
-/** Oldest page first: with several for one date, that is the one the app shows. */
-const OLDEST_FIRST = [{ timestamp: 'created_time', direction: 'ascending' }];
-
-/** One page for each date, the first one winning. */
-function byDate(pages: (SearchPage | null)[]): SearchPage[] {
-  const found = new Map<string, SearchPage>();
-  for (const page of pages) if (page && !found.has(page.date)) found.set(page.date, page);
-  return [...found.values()];
-}
-
-async function listDays(client: NotionClient, daily: DailyMapping): Promise<SearchPage[]> {
-  const source = dailySource(daily);
-  const pages = await queryAll<NotionPage>(
-    client,
-    daily.dataSourceId,
-    {
-      filter: { property: daily.properties.date, date: { is_not_empty: true } },
-      sorts: OLDEST_FIRST,
-    },
-    MAX_REQUESTS,
-  );
-  return byDate(
-    pages.map((page) => {
-      const entry = pageToMonthEntry(page, daily);
-      return (
-        entry && {
-          id: page.id,
-          source,
-          kind: 'day',
-          date: entry.date,
-          feeling: isFeeling(entry.feeling) ? entry.feeling : null,
-          edited: page.last_edited_time ?? '',
-          columns: [entry.diary],
-        }
-      );
-    }),
+/** A day's page; null when it has no date. */
+export function dayPage(page: NotionPage, daily: DailyMapping): SearchPage | null {
+  const entry = pageToMonthEntry(page, daily);
+  return (
+    entry && {
+      id: page.id,
+      source: dailyKey(daily),
+      kind: 'day',
+      date: entry.date,
+      feeling: isFeeling(entry.feeling) ? entry.feeling : null,
+      created: page.created_time ?? '',
+      edited: page.last_edited_time ?? '',
+      columns: [entry.diary],
+    }
   );
 }
 
-async function listWeeks(
+function weekPage(page: NotionPage, reflection: ReflectionMapping): SearchPage | null {
+  const date = reflectionDate(page, reflection);
+  if (!date) return null;
+  return {
+    id: page.id,
+    source: reflectionKey(reflection),
+    kind: 'week',
+    date: weekStartOf(date),
+    feeling: null,
+    created: page.created_time ?? '',
+    edited: page.last_edited_time ?? '',
+    columns: mappedFields(reflection).map((key) => readText(page, reflection.properties[key])),
+  };
+}
+
+type Database = {
+  key: string;
+  kind: SearchPage['kind'];
+  dataSourceId: string;
+  date: string;
+  /** The text columns the app reads. */
+  columns: string[];
+  /** What tells its pages from others in the same database. */
+  only: unknown[];
+  toPage(page: NotionPage): SearchPage | null;
+};
+
+function searchSource(
   client: NotionClient,
-  reflection: ReflectionMapping,
-): Promise<SearchPage[]> {
-  const source = reflectionSource(reflection);
-  const fields = mappedFields(reflection);
-  const pages = await queryAll<NotionPage>(
-    client,
-    reflection.dataSourceId,
-    {
-      filter: {
-        and: [
-          ...weeklyFilter(reflection),
-          { property: reflection.properties.date, date: { is_not_empty: true } },
-        ],
-      },
-      sorts: OLDEST_FIRST,
+  { key, kind, dataSourceId, date, columns, only, toPage }: Database,
+): SearchSource {
+  const newestFirst = [
+    { property: date, direction: 'descending' },
+    { timestamp: 'created_time', direction: 'ascending' },
+  ];
+  const hasDate = { property: date, date: { is_not_empty: true } };
+  const present = (pages: NotionPage[]) => pages.map(toPage).filter((page) => page !== null);
+
+  return {
+    key,
+    kind,
+    changedSince: async (time) => {
+      const changed = { timestamp: 'last_edited_time', last_edited_time: { on_or_after: time } };
+      const filters = time ? [...only, changed] : only;
+      const results = await queryAll<NotionPage>(
+        client,
+        dataSourceId,
+        { filter: filters.length > 0 ? { and: filters } : undefined },
+        MAX_REQUESTS,
+      );
+      return {
+        pages: present(results),
+        gone: results.filter((page) => !toPage(page)).map((page) => page.id),
+      };
     },
-    MAX_REQUESTS,
-  );
-  return byDate(
-    pages.map((page) => {
-      const date = reflectionDate(page, reflection);
-      return (
-        date && {
-          id: page.id,
-          source,
-          kind: 'week',
-          date: weekStartOf(date),
-          feeling: null,
-          edited: page.last_edited_time ?? '',
-          columns: fields.map((key) => readText(page, reflection.properties[key])),
-        }
-      ) || null;
-    }),
-  );
+    before: async (day, limit) => {
+      const { results, has_more } = await client.queryDataSource<NotionPage>(dataSourceId, {
+        filter: { and: [...only, day ? { property: date, date: { before: day } } : hasDate] },
+        sorts: newestFirst,
+        pageSize: limit,
+      });
+      return { pages: present(results), more: has_more === true };
+    },
+    find: async (words, cursor) => {
+      if (columns.length === 0) return { pages: [], next: null };
+      const { results, next_cursor } = await client.queryDataSource<NotionPage>(dataSourceId, {
+        filter: {
+          and: [
+            ...only,
+            hasDate,
+            ...words.map((word) => ({
+              or: columns.flatMap((property) =>
+                spellings(word).map((contains) => ({ property, rich_text: { contains } })),
+              ),
+            })),
+          ],
+        },
+        sorts: newestFirst,
+        startCursor: cursor,
+      });
+      return { pages: present(results), next: next_cursor ?? null };
+    },
+  };
 }
 
-export async function listSearchPages(
+export function searchSources(
   client: NotionClient,
   { daily, reflection }: NotionMapping,
-): Promise<SearchPage[]> {
-  return [
-    ...(daily ? await listDays(client, daily) : []),
-    ...(reflection ? await listWeeks(client, reflection) : []),
+): SearchSource[] {
+  const databases: (Database | null)[] = [
+    daily && {
+      key: dailyKey(daily),
+      kind: 'day',
+      dataSourceId: daily.dataSourceId,
+      date: daily.properties.date,
+      columns: daily.properties.diary ? [daily.properties.diary] : [],
+      only: [],
+      toPage: (page) => dayPage(page, daily),
+    },
+    reflection && {
+      key: reflectionKey(reflection),
+      kind: 'week',
+      dataSourceId: reflection.dataSourceId,
+      date: reflection.properties.date,
+      columns: mappedFields(reflection).flatMap((key) => reflection.properties[key] ?? []),
+      only: weeklyFilter(reflection),
+      toPage: (page) => weekPage(page, reflection),
+    },
   ];
+  return databases
+    .filter((database) => database !== null)
+    .map((database) => searchSource(client, database));
 }
 
 /** A page's body; null when it was deleted since it was listed. */

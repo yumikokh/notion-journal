@@ -41,7 +41,9 @@ it('has everything that was written ready to search', async () => {
   await device.appendPost(DATE, post('昼寝'), once('b'));
   await device.appendPost('2026-06-11', post('雨'), once('c'));
   await device.saveReflection(WEEK, { good: '走れた', nextGoal: '早寝' }, '穏やかな週');
-  expect(await device.readTexts()).toEqual([
+  const { texts, complete } = await device.readTexts();
+  expect(complete).toBe(true);
+  expect(texts).toEqual([
     { kind: 'day', date: DATE, feeling: '(^^)', text: 'いい日\n散歩\n昼寝' },
     { kind: 'day', date: '2026-06-11', feeling: null, text: '雨' },
     { kind: 'week', date: WEEK.start, feeling: null, text: '走れた\n早寝\n穏やかな週' },

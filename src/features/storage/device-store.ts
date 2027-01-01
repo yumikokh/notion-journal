@@ -19,7 +19,7 @@ import {
 import { joinTexts } from '@/features/search/plain-text';
 import { appendPostToBody, type Post } from '@/features/today/post';
 
-import type { JournalStore, JournalText, PhotoFile } from './journal-store';
+import type { JournalStore, JournalText, JournalTexts, PhotoFile } from './journal-store';
 
 type SqlValue = string | number | null;
 
@@ -366,13 +366,13 @@ export class DeviceStore implements JournalStore {
 
   // --- Search ---------------------------------------------------------------
 
-  async readTexts(): Promise<JournalText[]> {
+  async readTexts(): Promise<JournalTexts> {
     const days = await this.db.getAllAsync<DayRow>('SELECT * FROM days', []);
     const posts = await this.db.getAllAsync<PostRow>('SELECT * FROM posts ORDER BY seq', []);
     const weeks = await this.db.getAllAsync<ReflectionRow>('SELECT * FROM reflections', []);
     const written = new Map<string, string[]>();
     for (const { date, text } of posts) written.set(date, [...(written.get(date) ?? []), text]);
-    return [
+    const texts: JournalText[] = [
       ...days.map((day) => ({
         kind: 'day' as const,
         date: day.date,
@@ -386,10 +386,15 @@ export class DeviceStore implements JournalStore {
         text: joinTexts([week.good, week.problem, week.try_next, week.next_goal, week.summary]),
       })),
     ];
+    return { texts, complete: true, unreadUpTo: null };
   }
 
   /** The journal is right here, so there is nothing to catch up with. */
   async refreshTexts(): Promise<void> {}
+
+  async findTexts(): Promise<null> {
+    return null;
+  }
 
   // --- Habits ---------------------------------------------------------------
 

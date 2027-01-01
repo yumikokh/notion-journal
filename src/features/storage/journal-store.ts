@@ -20,7 +20,16 @@ export type JournalText = {
   feeling: Feeling | null;
   text: string;
 };
+export type JournalTexts = {
+  texts: JournalText[];
+  /** Everything ever written is among them. If not, `findTexts` can find more. */
+  complete: boolean;
+  /** The latest day whose text hasn't been read; null = none, or not known yet. */
+  unreadUpTo: string | null;
+};
 export type ReadProgress = { done: number; total: number };
+/** Where a search goes on, for whoever it came from. */
+export type FindCursor = (string | null)[];
 
 export type JournalStore = {
   /** A day with its text; an empty snapshot when nothing was written. */
@@ -52,7 +61,18 @@ export type JournalStore = {
   ): Promise<string>;
 
   /** The texts that can be searched right now, without asking anybody. */
-  readTexts(): Promise<JournalText[]>;
-  /** Bring those up to date. What was read before an error is kept. */
-  refreshTexts(onProgress: (progress: ReadProgress) => void): Promise<void>;
+  readTexts(): Promise<JournalTexts>;
+  /**
+   * Bring those up to date and go further back, reading no more than `days`
+   * of them. What was read before an error is kept.
+   */
+  refreshTexts(options: {
+    days: number;
+    onProgress?: (progress: ReadProgress) => void;
+  }): Promise<void>;
+  /**
+   * Look for words where not everything has been read. What is found is among
+   * the texts afterwards; the newest come first. Null = that was all.
+   */
+  findTexts(words: string[], cursor: FindCursor | null): Promise<FindCursor | null>;
 };

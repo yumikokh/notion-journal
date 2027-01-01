@@ -1,16 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { FlatList } from 'react-native';
 import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 
 import { NotionNetworkError } from '@/features/notion/client';
-import type { JournalStore, JournalText } from '@/features/storage/journal-store';
+import type { JournalStore, JournalText, JournalTexts } from '@/features/storage/journal-store';
 
 import { SearchResults } from './search-results';
 
-type Refresh = JournalStore['refreshTexts'];
 const mockStore = {
-  readTexts: jest.fn<() => Promise<JournalText[]>>(),
-  refreshTexts: jest.fn<Refresh>(),
+  readTexts: jest.fn<JournalStore['readTexts']>(),
+  refreshTexts: jest.fn<JournalStore['refreshTexts']>(),
+  findTexts: jest.fn<JournalStore['findTexts']>(),
 };
 jest.mock('@/features/storage/current-store', () => ({ currentStore: async () => mockStore }));
 jest.mock('@/features/storage/use-journal-home', () => ({ useJournalHome: () => 'notion' }));
@@ -31,16 +32,24 @@ jest.mock('expo-router', () => ({
 }));
 
 const day = (date: string, text: string): JournalText => ({ kind: 'day', date, feeling: null, text });
+/** What the device knows. */
+const knows = (texts: JournalText[], more: Partial<JournalTexts> = {}) =>
+  mockStore.readTexts.mockResolvedValue({ texts, complete: true, unreadUpTo: null, ...more });
+const PARTLY = { complete: false, unreadUpTo: '2026-10-02' };
 
 let queryClient: QueryClient;
 let renderer: ReactTestRenderer;
 beforeEach(() => {
   jest.clearAllMocks();
   mockFocused = true;
-  mockStore.readTexts.mockResolvedValue([]);
+  knows([]);
   mockStore.refreshTexts.mockResolvedValue(undefined);
+  mockStore.findTexts.mockResolvedValue(null);
   queryClient = new QueryClient({
-    defaultOptions: { queries: { gcTime: Infinity, retryDelay: 0 } },
+    defaultOptions: {
+      queries: { gcTime: Infinity, retryDelay: 0 },
+      mutations: { gcTime: Infinity },
+    },
   });
 });
 
@@ -49,7 +58,12 @@ afterEach(() => {
   queryClient.clear();
 });
 
-const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 30)));
+const settle = (ms = 30) => act(async () => new Promise((resolve) => setTimeout(resolve, ms)));
+/** A pause in typing, and what follows from it. */
+async function pause(): Promise<void> {
+  await settle(600);
+  await settle();
+}
 const view = (query: string) => (
   <QueryClientProvider client={queryClient}>
     <SearchResults query={query} />
@@ -82,7 +96,7 @@ const press = (text: string) => {
 
 describe('search results', () => {
   it('lists the days that have the words, and opens one', async () => {
-    mockStore.readTexts.mockResolvedValue([day('2024-11-25', '京都へ行った'), day('2025-01-01', '大阪')]);
+    knows([day('2024-11-25', '京都へ行った'), day('2025-01-01', '大阪')]);
     await show('京都');
     expect(shown()).toContain('1件');
     expect(shown()).toContain('2024年11月25日 (月)');
@@ -93,7 +107,7 @@ describe('search results', () => {
   });
 
   it('goes to the week of a reflection', async () => {
-    mockStore.readTexts.mockResolvedValue([
+    knows([
       { kind: 'week', date: '2026-05-04', feeling: null, text: '京都' },
     ]);
     await show('京都');
@@ -105,7 +119,7 @@ describe('search results', () => {
   });
 
   it('says so when nothing was found', async () => {
-    mockStore.readTexts.mockResolvedValue([day('2024-11-25', '京都')]);
+    knows([day('2024-11-25', '京都')]);
     await show('名古屋 ');
     expect(shown()).toContain('「名古屋」は見つかりませんでした');
   });
@@ -117,26 +131,79 @@ describe('search results', () => {
     expect(mockStore.refreshTexts).not.toHaveBeenCalled();
   });
 
-  it('searches what has arrived while the rest is still being read', async () => {
+  it('asks Notion for nothing when everything is here', async () => {
+    knows([day('2026-06-10', '京都')]);
+    await show('京都');
+    await pause();
+    expect(mockStore.findTexts).not.toHaveBeenCalled();
+    expect(shown()).not.toContain('もっと前も読み込む');
+  });
+
+  it('has Notion look through the rest once typing pauses', async () => {
+    knows([day('2026-12-10', '京都')], PARTLY);
+    mockStore.findTexts.mockImplementation(async () => {
+      knows([day('2026-12-10', '京都'), day('2021-04-01', '京都の桜')], PARTLY);
+      return ['100'];
+    });
+    await show('');
+    act(() => renderer.update(view('京')));
+    act(() => renderer.update(view('京都 ')));
+    await settle();
+    expect(shown()).toContain('1件');
+    expect(mockStore.findTexts).not.toHaveBeenCalled();
+
+    await pause();
+    expect(mockStore.findTexts.mock.calls).toEqual([[['京都'], null]]);
+    expect(shown()).toContain('2件以上');
+
+    mockStore.findTexts.mockResolvedValue(null);
+    act(() => renderer.root.findByType(FlatList).props.onEndReached());
+    await settle();
+    expect(mockStore.findTexts).toHaveBeenLastCalledWith(['京都'], ['100']);
+    expect(shown()).not.toContain('以上');
+  });
+
+  it('does not say that there is nothing before Notion has answered', async () => {
+    let answer = () => {};
+    knows([day('2026-12-10', '大阪')], PARTLY);
+    mockStore.findTexts.mockImplementation(
+      () => new Promise((resolve) => (answer = () => resolve(null))),
+    );
+    await show('京都');
+    await pause();
+    expect(shown()).not.toContain('見つかりませんでした');
+    answer();
+    await settle();
+    expect(shown()).toContain('「京都」は見つかりませんでした');
+  });
+
+  it('tells how far back the posts are searched, and reads on when asked to', async () => {
+    knows([day('2026-12-10', '京都')], PARTLY);
+    await show('京都');
+    expect(shown()).toContain('2026年10月2日以前の本文は、まだ探していません');
+
     let finish = () => {};
-    mockStore.refreshTexts.mockImplementation(async (onProgress) => {
-      mockStore.readTexts.mockResolvedValue([day('2026-06-10', '京都')]);
-      onProgress({ done: 120, total: 400 });
+    mockStore.refreshTexts.mockImplementation(async ({ onProgress }) => {
+      knows([day('2026-12-10', '京都'), day('2026-08-10', '京都')], {
+        ...PARTLY,
+        unreadUpTo: '2026-06-24',
+      });
+      onProgress?.({ done: 45, total: 100 });
       await new Promise<void>((resolve) => (finish = resolve));
     });
-    await show('京都');
-    expect(shown()).toContain('120 / 400');
-    expect(shown()).toContain('1件');
+    act(() => renderer.root.findByProps({ label: 'もっと前も読み込む' }).props.onPress());
+    await settle();
+    expect(shown()).toContain('45 / 100');
+    expect(shown()).toContain('2件');
 
-    mockStore.readTexts.mockResolvedValue([day('2026-06-10', '京都'), day('2020-06-10', '京都')]);
     finish();
     await settle();
-    expect(shown()).not.toContain('/ 400');
-    expect(shown()).toContain('2件');
+    expect(shown()).toContain('2026年6月24日以前');
+    expect(shown()).toContain('もっと前も読み込む');
   });
 
   it('goes on with what it has when Notion is out of reach, and can try again', async () => {
-    mockStore.readTexts.mockResolvedValue([day('2026-06-10', '京都')]);
+    knows([day('2026-06-10', '京都')]);
     mockStore.refreshTexts.mockRejectedValue(new NotionNetworkError('query', new Error('offline')));
     await show('京都');
     expect(shown()).toContain('前に読み込んだ分から探しています');

@@ -3,7 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import type { Operation } from '@/features/outbox/outbox';
 import type { JournalText } from '@/features/storage/journal-store';
 
-import { excerpt, findTexts, searchTerms, searchableTexts } from './find';
+import { excerpt, findTexts, searchTerms, searchableTexts, spellings } from './find';
 
 const day = (date: string, text: string): JournalText => ({ kind: 'day', date, feeling: null, text });
 const base = { id: 'op', createdAt: '', attempts: 0, error: null, rejected: false };
@@ -95,5 +95,17 @@ describe('excerpt', () => {
   it('marks the right characters where folding changes the length', () => {
     expect(marked('①㍿ｶﾞｯｺｳへ', 'がっこう')).toBe('①㍿[ｶﾞｯｺｳ]へ');
     expect(marked('👩🏽‍💻か\u3099くせい', 'がく')).toBe('👩🏽‍💻[か\u3099く]せい');
+  });
+});
+
+describe('spellings', () => {
+  it('cover both kana, both widths and the usual capitals', () => {
+    expect(spellings('カフェめぐり')).toEqual(
+      expect.arrayContaining(['カフェめぐり', 'かふぇめぐり', 'カフェメグリ']),
+    );
+    expect(spellings('ｎｏｔｉｏｎ')).toEqual(
+      expect.arrayContaining(['ｎｏｔｉｏｎ', 'notion', 'NOTION', 'Notion']),
+    );
+    expect(spellings('京都')).toEqual(['京都']);
   });
 });

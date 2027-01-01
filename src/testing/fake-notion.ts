@@ -285,7 +285,8 @@ export class FakeNotion {
         ? { type: 'data_source_id', data_source_id: page.sourceId }
         : { type: 'workspace', workspace: true },
       in_trash: page.inTrash,
-      last_edited_time: new Date(EPOCH + page.editedAt * 60_000).toISOString(),
+      created_time: timeOf(page.createdAt),
+      last_edited_time: timeOf(page.editedAt),
       icon: page.icon,
       cover: page.cover,
       properties,
@@ -295,6 +296,7 @@ export class FakeNotion {
 
 /** Every change is a minute after the one before, starting here. */
 const EPOCH = Date.UTC(2026, 0, 1);
+const timeOf = (change: number) => new Date(EPOCH + change * 60_000).toISOString();
 
 // --- Helpers ----------------------------------------------------------------
 
@@ -373,7 +375,14 @@ function matches(page: FakePage, filter: unknown): boolean {
   const f = filter as Json;
   if (Array.isArray(f.and)) return f.and.every((part) => matches(page, part));
   if (Array.isArray(f.or)) return f.or.some((part) => matches(page, part));
+  if (f.timestamp === 'last_edited_time') {
+    return timeOf(page.editedAt) >= String((f.last_edited_time as Json).on_or_after);
+  }
   const name = String(f.property);
+  if (f.rich_text) {
+    const value = plain((page.properties[name] as Json | undefined)?.rich_text);
+    return value.includes(String((f.rich_text as Json).contains));
+  }
   if (f.date) {
     const date = dateOf(page, name);
     const test = f.date as Record<string, string | boolean>;

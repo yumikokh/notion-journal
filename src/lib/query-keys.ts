@@ -16,7 +16,7 @@ export const queryKeys = {
   search: ['search'] as const,
   searchTexts: (home: string) => ['search', 'texts', home] as const,
   searchRefresh: (home: string) => ['search', 'refresh', home] as const,
-  searchProgress: ['search', 'progress'] as const,
+  searchFound: (home: string, words: string[]) => ['search', 'found', home, words] as const,
   dataSources: ['notion', 'data-sources'] as const,
   sharedPages: ['notion', 'shared-pages'] as const,
 };
