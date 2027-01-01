@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 import { aiProvider, switchToClaude } from '@/features/ai/provider';
+import { saveWritingStyle } from '@/features/ai/writing-style';
 import { fetchDay, forgetKnownPages } from '@/features/notion/journal-api';
 import { pageToSnapshot } from '@/features/notion/mapping';
 import { resetNotionMappingCache, saveNotionMapping } from '@/features/notion/mapping-config';
@@ -128,6 +129,15 @@ describe('turned on for 23:00', () => {
     expect(await diaryOf()).toBe('まとめ: 散歩した');
     expect(scheduledFor()).toEqual(at(11, 23));
     expect(lastSummary(await loadSummaryLog())).toMatchObject({ date: TODAY });
+  });
+
+  it('writes in the style chosen in Settings', async () => {
+    await saveWritingStyle({ tone: 'polite', length: 'short', wish: '' });
+    await write('散歩した');
+    jest.setSystemTime(at(10, 23, 5));
+    await syncAutoSummary();
+    expect(mockGenerate.mock.calls[0][0]).toMatch('必ず1文');
+    expect(mockGenerate.mock.calls[0][0]).toMatch('「です・ます」にそろえる');
   });
 
   it('runs by itself when the time comes while the app is open', async () => {

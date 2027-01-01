@@ -5,8 +5,16 @@ import { AiError } from '@/lib/ai-error';
 import { askDevice, getDeviceAiAvailability } from '@/lib/on-device-ai';
 
 import { askClaude, checkClaudeKey } from './claude-client';
-import { generate, loadAiAvailability, splitInHalf, summarizeText, withoutFiles } from './generate';
+import {
+  generate,
+  loadAiAvailability,
+  loadStyleForAi,
+  splitInHalf,
+  summarizeText,
+  withoutFiles,
+} from './generate';
 import { aiProvider, forgetClaudeKey, switchToClaude, switchToDevice } from './provider';
+import { saveWritingStyle } from './writing-style';
 
 jest.mock('@/lib/on-device-ai', () => ({
   askDevice: jest.fn(),
@@ -49,6 +57,16 @@ describe('which AI is asked', () => {
     expect(claude).toHaveBeenCalledWith(KEY, 'i', 'p');
     expect(device).not.toHaveBeenCalled();
     await expect(loadAiAvailability()).resolves.toBe('available');
+  });
+
+  it('leaves out of the style what the phone cannot follow, until Claude writes', async () => {
+    await saveWritingStyle({ tone: 'polite', length: 'long', wish: '「ぼく」と書く' });
+    const forPhone = { tone: 'polite', length: null, wish: '' };
+    await expect(loadStyleForAi()).resolves.toEqual(forPhone);
+    await switchToClaude(KEY);
+    await expect(loadStyleForAi()).resolves.toMatchObject({ length: 'long', wish: '「ぼく」と書く' });
+    await switchToDevice();
+    await expect(loadStyleForAi()).resolves.toEqual(forPhone);
   });
 
   it('changes nothing when the key does not work', async () => {

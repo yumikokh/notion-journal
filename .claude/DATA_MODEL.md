@@ -18,6 +18,7 @@
 | Notion のトークン | 端末: **expo-secure-store**（Keychain） | 本人の端末だけ。自動のまとめは画面のロック中に動くことが多いので、再起動後に一度ロックを外せば読める設定にする。`src/features/notion/token-store.ts` |
 | Claude の APIキー（入れた人だけ） | 端末: **expo-secure-store**（Keychain） | 送る先は Anthropic だけ。画面にもログにも出さない。`src/features/ai/claude-key.ts` |
 | 使う AI | 端末: **AsyncStorage** `nikki.ai_provider` | `device` / `claude`。なければ `device`。キーはアプリを消しても Keychain に残るので、別に持つ。入れ直したら、同意するまで送らない |
+| 文章の書き方（文体・長さ・ほかの希望） | 端末: **AsyncStorage** `nikki.writing_style` | 使う AI が守れない分は、送る前に外す（消しはしない）。`src/features/ai/writing-style.ts` |
 | 未送信の書き込み | 端末: **AsyncStorage** `nikki.outbox` | 届いたことを確かめてから消す。`src/features/outbox/` |
 | 書きかけのふりかえり | 端末: **AsyncStorage** `nikki.reflection-draft.<週の月曜>` | 保存前の下書き |
 | 自動でまとめた記録（直近7日） | 端末: **AsyncStorage** `nikki.auto_summary_log` | 元にした本文と、書いた DIARY。本人が直したかどうかを見分けるため。`src/features/auto-summary/` |

@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 
+import { loadStyleForAi } from '@/features/ai/generate';
 import { summarizeDay } from '@/features/journal/summarize-day';
 import { outbox } from '@/features/outbox/instance';
 import { loadCustomPrompt } from '@/features/settings/prompt-storage';
@@ -17,8 +18,11 @@ export function useSummarizeDay(date: string) {
     // The phone's own AI needs no network, and Claude should say so right away.
     networkMode: 'always',
     mutationFn: async ({ bodyText, calendarContext }: SummarizeArgs) => {
-      const instructions = await loadCustomPrompt();
-      const diary = await summarizeDay(bodyText, { calendarContext, instructions });
+      const diary = await summarizeDay(bodyText, {
+        calendarContext,
+        style: await loadStyleForAi(),
+        instructions: await loadCustomPrompt(),
+      });
       await outbox.patchDay(date, { diary });
     },
   });

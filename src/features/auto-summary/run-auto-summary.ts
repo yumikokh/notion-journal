@@ -4,7 +4,7 @@
  * changed or cleared is theirs.
  */
 
-import { loadAiAvailability } from '@/features/ai/generate';
+import { loadAiAvailability, loadStyleForAi } from '@/features/ai/generate';
 import { buildDayCalendarContext } from '@/features/calendar/calendar-context';
 import { readDayEvents } from '@/features/calendar/use-day-events';
 import { summarizeDay } from '@/features/journal/summarize-day';
@@ -110,6 +110,7 @@ async function summarizeDate(
   try {
     diary = await summarizeDay(source, {
       calendarContext: buildDayCalendarContext(events ?? []),
+      style: await loadStyleForAi(),
       instructions: await loadCustomPrompt(),
     });
   } catch (error) {

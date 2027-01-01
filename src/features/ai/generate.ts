@@ -11,6 +11,7 @@ import {
 import { askClaude } from './claude-client';
 import { loadClaudeKey } from './claude-key';
 import { aiProvider, useAiProvider } from './provider';
+import { loadWritingStyle, usableStyle, type WritingStyle } from './writing-style';
 
 /** Claude counts as available: when it can't be reached, the error says why. */
 export async function loadAiAvailability(): Promise<AiAvailability> {
@@ -21,6 +22,11 @@ export async function loadAiAvailability(): Promise<AiAvailability> {
 export function useAiAvailability(): AiAvailability {
   const onDevice = useDeviceAiAvailability();
   return useAiProvider() === 'claude' ? 'available' : onDevice;
+}
+
+/** How to write, as far as the chosen AI can follow it. */
+export async function loadStyleForAi(): Promise<WritingStyle> {
+  return usableStyle(await loadWritingStyle(), await aiProvider.load());
 }
 
 /**

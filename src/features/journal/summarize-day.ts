@@ -1,17 +1,48 @@
-/** The day in two or three sentences, written by the AI the user chose. */
+/** A short diary of the day, written by the AI the user chose. */
 
 import { summarizeText } from '@/features/ai/generate';
+import {
+  DEFAULT_STYLE,
+  wishInstructions,
+  type Length,
+  type Tone,
+  type WritingStyle,
+} from '@/features/ai/writing-style';
 
-/** Used unless the user wrote their own in Settings, which then replaces it. */
-export const DAY_SUMMARY_INSTRUCTIONS = `あなたは日記の編集者です。提供される本文から、その日のハイライトを日本語の短い日記としてまとめます。
+const LENGTH_RULES: Record<Length | 'usual', string> = {
+  short: `## 分量の絶対ルール
 
-## 文構造・分量の絶対ルール
+- 本文の長さや話題数に関わらず、出力は必ず1文。長い日でも文を増やさない
+- その日で最も印象的な1件だけを選んで書く
+- 目安は40字以内`,
+  usual: `## 文構造・分量の絶対ルール
 
 - 本文の長さや話題数に関わらず、出力は必ず2〜3文・最大3文に収める。長い日でも文を増やさない
 - 本文に話題が複数あっても全部を網羅しない。その日で最も印象的な1〜2件だけを選んで書く
 - 異なる出来事は必ず別の文に分ける。1文に複数の出来事を詰め込まない
 - 読点（、）で異なる出来事をつなげない。出来事が変わるなら句点（。）で区切る
-- 各文は短く（目安40字以内）
+- 各文は短く（目安40字以内）`,
+  long: `## 分量
+
+- 4〜6文、全部で120〜200字。本文が2行以下の日は1〜2文でよい
+- その日で印象的な出来事を2〜3件選ぶ。全部は書かない
+- 選んだ出来事は、何があって、どうなったかまで書く。人の名前、場所、数、食べたもの、言われた言葉など、本文にある具体的な言葉を残す
+- 異なる出来事は必ず別の文に分ける。1文に複数の出来事を詰め込まない`,
+};
+
+const TONE_RULES: Record<Tone, string> = {
+  polite: '- 文の終わりは「〜しました。」「〜でした。」のような「です・ます」にそろえる',
+  plain: '- 文の終わりは「〜した。」「〜だった。」のような「だ・である」にそろえる。「です・ます」は使わない',
+  casual:
+    '- 友だちに話すような、くだけた話しことばで書く。文の終わりは「〜したよ。」「〜だったな。」など',
+};
+
+/** Used unless the user wrote their own in Settings, which then replaces it. */
+export function dayInstructions(style: WritingStyle, hasEvents: boolean): string {
+  const tone = style.tone ? `\n${TONE_RULES[style.tone]}` : '';
+  return `あなたは日記の編集者です。提供される本文から、その日のハイライトを日本語の短い日記としてまとめます。
+
+${LENGTH_RULES[style.length ?? 'usual']}
 
 ## 内容のルール
 
@@ -20,7 +51,8 @@ export const DAY_SUMMARY_INSTRUCTIONS = `あなたは日記の編集者です。
 - 本文の行をそのまま写さず、ふつうの文にする
 - 本文の具体的な出来事や感情を拾い、抽象的・汎用的な表現は避ける
 - 本文に明示されていない主語・人物・関係・因果を推測で補わない。書かれていないことは書かない（例:「車買ってくれたらいいよと言われた」→誰が言ったか・誰が買うかは不明なので「親が」等と決めつけず、曖昧なまま書く）
-- 出力はハイライト本文のみ。前置き・引用符・絵文字は不要`;
+- 出力はハイライト本文のみ。前置き・引用符・絵文字は不要${tone}${hasEvents ? CALENDAR_INSTRUCTIONS : ''}${wishInstructions(style)}`;
+}
 
 /**
  * Only sent along with events. The model on the phone repeats what its
@@ -47,16 +79,20 @@ export function buildDayPrompt(text: string, calendarContext = ''): string {
 
 export async function summarizeDay(
   text: string,
-  options: { calendarContext?: string; instructions?: string | null } = {},
+  options: {
+    calendarContext?: string;
+    style?: WritingStyle;
+    instructions?: string | null;
+  } = {},
 ): Promise<string> {
-  const { calendarContext = '', instructions } = options;
+  const { calendarContext = '', style = DEFAULT_STYLE, instructions } = options;
   // The user's own instructions may well want the times, so those get the text as it is.
   if (instructions != null) return summarizeText(instructions, buildDayPrompt(text, calendarContext));
-  const hasEvents = calendarContext.trim() !== '';
   const answer = await summarizeText(
-    DAY_SUMMARY_INSTRUCTIONS + (hasEvents ? CALENDAR_INSTRUCTIONS : ''),
+    dayInstructions(style, calendarContext.trim() !== ''),
     buildDayPrompt(text.replace(POST_TIME, ''), calendarContext),
   );
   // Sometimes every sentence comes as its own paragraph; a short diary is one.
-  return answer.replace(/\s*\n\s*/g, '');
+  // Unless the user has wishes: they may have asked for a list.
+  return style.wish.trim() ? answer : answer.replace(/\s*\n\s*/g, '');
 }

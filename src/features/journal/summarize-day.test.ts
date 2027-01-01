@@ -1,8 +1,9 @@
 import { beforeEach, expect, it, jest } from '@jest/globals';
 
 import { summarizeText } from '@/features/ai/generate';
+import { DEFAULT_STYLE } from '@/features/ai/writing-style';
 
-import { DAY_SUMMARY_INSTRUCTIONS, buildDayPrompt, summarizeDay } from './summarize-day';
+import { buildDayPrompt, dayInstructions, summarizeDay } from './summarize-day';
 
 jest.mock('@/features/ai/generate', () => ({ summarizeText: jest.fn() }));
 
@@ -55,8 +56,26 @@ it('uses the instructions of the user in place of the standard ones', async () =
   await summarizeDay('散歩した', { instructions: null });
   await summarizeDay('散歩した', { instructions: '1文で' });
   expect(ask.mock.calls.map(([instructions]) => instructions)).toEqual([
-    DAY_SUMMARY_INSTRUCTIONS,
-    DAY_SUMMARY_INSTRUCTIONS,
+    dayInstructions(DEFAULT_STYLE, false),
+    dayInstructions(DEFAULT_STYLE, false),
     '1文で',
   ]);
+});
+
+it('writes in the style of the user', async () => {
+  const usual = dayInstructions(DEFAULT_STYLE, true);
+  expect(usual).toMatch('必ず2〜3文');
+  expect(usual).not.toMatch(/です・ます|本人の希望/);
+
+  const own = dayInstructions({ tone: 'polite', length: 'short', wish: '「ぼく」と書く' }, true);
+  expect(own).toMatch('必ず1文');
+  expect(own).not.toMatch('2〜3文');
+  expect(own).toMatch('「です・ます」にそろえる');
+  expect(own.endsWith('「ぼく」と書く')).toBe(true); // after the calendar, so nothing overrides it
+});
+
+it('keeps the lines of a list the user wished for', async () => {
+  ask.mockResolvedValue('- 散歩した\n- 本を読んだ');
+  const style = { ...DEFAULT_STYLE, wish: '箇条書きで' };
+  await expect(summarizeDay('x', { style })).resolves.toBe('- 散歩した\n- 本を読んだ');
 });

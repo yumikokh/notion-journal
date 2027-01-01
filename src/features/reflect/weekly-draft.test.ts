@@ -133,6 +133,20 @@ describe('asking for an AI draft', () => {
     expect(third).not.toMatch('業者は9時');
   });
 
+  it('asks for the style of the user, under the same headings', async () => {
+    ask.mockResolvedValue(answer);
+    await draftWeek(material, habits);
+    await draftWeek(material, habits, { tone: 'plain', length: 'long', wish: '名前は書かない' });
+    const [usual, own] = ask.mock.calls.map(([instructions]) => instructions);
+    expect(usual).toMatch('やわらかい「です・ます」で書く');
+    expect(usual).toMatch('流れを2〜3文で');
+    expect(own).toMatch('「です・ます」は使わない');
+    expect(own).not.toMatch('慌ただしい週でした'); // the example has to match the tone
+    expect(own).toMatch('流れを4〜5文で');
+    expect(own).toMatch('名前は書かない');
+    expect(own.match(/【.+?】/g)).toEqual(usual.match(/【.+?】/g));
+  });
+
   it('fails rather than offering an empty draft', async () => {
     ask.mockResolvedValueOnce('お手伝いできません。');
     await expect(draftWeek(material, habits)).rejects.toMatchObject({ code: 'failed' });

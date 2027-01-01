@@ -4,6 +4,7 @@ import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { AiChoiceCard } from '@/features/ai/components/ai-choice-card';
+import { WritingStyleCard } from '@/features/ai/components/writing-style-card';
 import { useAiAvailability } from '@/features/ai/generate';
 import { AutoSummaryCard } from '@/features/auto-summary/components/auto-summary-card';
 import {
@@ -28,7 +29,17 @@ export function AiSection() {
         </ThemedText>
         <AiChoiceCard />
       </View>
-      {availability === 'available' && <SummaryPromptSection />}
+      {availability === 'available' && (
+        <>
+          <View style={styles.section}>
+            <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionLabel}>
+              文章の書き方
+            </ThemedText>
+            <WritingStyleCard />
+          </View>
+          <SummaryPromptSection />
+        </>
+      )}
     </>
   );
 }
@@ -78,7 +89,7 @@ function SummaryPromptSection() {
       </ThemedText>
       {hasDiary && <AutoSummaryCard />}
       <ThemedText type="small" themeColor="textSecondary">
-        AIへの指示です。カレンダーの日の画面で「まとめる」を押したときも、自動のときも使います。空欄なら標準の指示を使います。
+        AIへの指示を、全部自分で書くこともできます。書くと、1日のまとめでは「文章の書き方」の代わりに、この指示だけを使います。空欄なら標準の指示を使います。
       </ThemedText>
 
       <TextInput
