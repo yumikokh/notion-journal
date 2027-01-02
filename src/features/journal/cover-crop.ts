@@ -1,3 +1,5 @@
+import { CELL_HEIGHT_RATIO } from './day-cell-layout';
+
 /**
  * Crop-rect math for the 16:9 cover cropper.
  *
@@ -52,4 +54,36 @@ export function computeCropRect(viewport: CropViewport): CropRect {
   const originX = Math.min(Math.max(0, Math.round(offsetX / scale)), imageWidth - width);
   const originY = Math.min(Math.max(0, Math.round(offsetY / scale)), imageHeight - height);
   return { originX, originY, width, height };
+}
+
+/**
+ * What to save for a chosen 16:9 band: the band, and as much of the photo
+ * above and below it as there is, up to the shape of a calendar cell.
+ *
+ * A cover is always shown around its center. Notion and the day's own page
+ * cut a wide band out of it, which is still the chosen one; the calendar's
+ * tall cells get a tall picture to cut from, not a strip of a wide one.
+ */
+export function withRoomForCalendar(band: CropRect, imageHeight: number): CropRect {
+  const center = band.originY + band.height / 2;
+  const room = Math.min(center, imageHeight - center, (band.width * CELL_HEIGHT_RATIO) / 2);
+  const half = Math.max(band.height / 2, room);
+  const originY = Math.max(0, Math.round(center - half));
+  return { ...band, originY, height: Math.min(imageHeight - originY, Math.round(half * 2)) };
+}
+
+/**
+ * Scale and position that make the whole photo, behind a box, show in it
+ * what the box will show of the saved `rect`.
+ */
+export function placeBehindBox(
+  rect: CropRect,
+  box: { width: number; height: number },
+): { scale: number; left: number; top: number } {
+  const scale = coverBaseScale(rect.width, rect.height, box.width, box.height);
+  return {
+    scale,
+    left: box.width / 2 - (rect.originX + rect.width / 2) * scale,
+    top: box.height / 2 - (rect.originY + rect.height / 2) * scale,
+  };
 }

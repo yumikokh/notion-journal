@@ -35,6 +35,7 @@ import {
   monthSectionHeight,
 } from '@/features/journal/components/month-section';
 import { ViewModeSheet } from '@/features/journal/components/view-mode-sheet';
+import { CELL_HEIGHT_RATIO } from '@/features/journal/day-cell-layout';
 import { useHabits } from '@/features/storage/use-journal-home';
 import { useTheme } from '@/hooks/use-theme';
 import { useTodayKey } from '@/hooks/use-today-key';
@@ -42,8 +43,6 @@ import { parseDateKey } from '@/lib/date';
 import { queryKeys } from '@/lib/query-keys';
 
 const WEEKDAY_LABELS = ['日', '月', '火', '水', '木', '金', '土'];
-/** Cell height relative to width — taller than square so photos read well. */
-const CELL_HEIGHT_RATIO = 1.4;
 /**
  * Vertical space the floating glass chrome (header bar + weekday strip)
  * occupies over the list. The list gets a spacer of this height so content

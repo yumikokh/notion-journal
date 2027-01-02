@@ -3,6 +3,12 @@
  * number of lines is known, so what fits is worked out here, not by layout.
  */
 
+/** Cell height relative to width — taller than square so photos read well. */
+export const CELL_HEIGHT_RATIO = 1.4;
+/** Over a photo: darker at the top, where the date and the habits are in white. */
+export const COVER_SHADE =
+  'linear-gradient(to bottom, rgba(0,0,0,0.42), rgba(0,0,0,0.14) 45%)';
+
 export const DATE_WIDTH = 20;
 export const DATE_HEIGHT = 18;
 /** An icon with the space around it. */

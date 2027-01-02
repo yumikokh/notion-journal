@@ -22,6 +22,9 @@ import { CoverCropModal, type CropSource } from './cover-crop-modal';
 import { DayPhotoStrip } from './day-photo-strip';
 import { describeError } from '@/features/notion/describe-error';
 
+/** Enough for Notion on a large screen; a tall photo at full size is too much to send. */
+const MAX_COVER_WIDTH = 2048;
+
 /** Pick, crop and upload the day's cover photo: one taken that day, or any other. */
 export function useCoverPicker(date: string) {
   const setCover = useSetCover(date);
@@ -33,8 +36,8 @@ export function useCoverPicker(date: string) {
   const browse = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: 'images',
-      // The 16:9 crop happens in our own CoverCropModal — the OS editor
-      // only offers a square crop box.
+      // Our own CoverCropModal does the cropping — the OS editor only
+      // offers a square crop box.
       allowsEditing: false,
     });
     const asset = result.canceled ? undefined : result.assets[0];
@@ -45,7 +48,9 @@ export function useCoverPicker(date: string) {
     if (!source) return;
     setCropping(true);
     try {
-      const cropped = await manipulateAsync(source.uri, [{ crop: rect }], {
+      const resize =
+        rect.width > MAX_COVER_WIDTH ? [{ resize: { width: MAX_COVER_WIDTH } }] : [];
+      const cropped = await manipulateAsync(source.uri, [{ crop: rect }, ...resize], {
         compress: 0.8,
         format: SaveFormat.JPEG,
         base64: true,
@@ -70,6 +75,7 @@ export function useCoverPicker(date: string) {
     error: setCover.error,
     modal: (
       <CoverCropModal
+        date={date}
         source={source}
         busy={cropping}
         onCancel={() => setSource(null)}

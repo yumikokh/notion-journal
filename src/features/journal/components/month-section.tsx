@@ -8,6 +8,7 @@ import type { MonthCell } from '@/features/journal/build-month-grid';
 import type { CalendarViewMode } from '@/features/journal/calendar-prefs';
 import { coverImageSource } from '@/features/journal/cover-image';
 import {
+  COVER_SHADE,
   DATE_HEIGHT,
   DATE_WIDTH,
   DIARY_LINE_HEIGHT,
@@ -288,9 +289,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    // Darker at the top, where the date and the habits are in white.
-    experimental_backgroundImage:
-      'linear-gradient(to bottom, rgba(0,0,0,0.42), rgba(0,0,0,0.14) 45%)',
+    experimental_backgroundImage: COVER_SHADE,
   },
   cellHeader: {
     flexDirection: 'row',
