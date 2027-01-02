@@ -8,8 +8,6 @@ import { WheelSheet } from '@/components/wheel-sheet';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-import { UnreflectedBadge } from './unreflected-badge';
-import { useReflectedWeeks } from '../use-reflected-weeks';
 import {
   formatWeekLabel,
   groupWeeksByMonth,
@@ -38,14 +36,11 @@ function coords(week: WeekRange): { year: number; month: number } {
  * Week header: a tappable title (week name + date range) that opens an
  * iOS-date-picker-style sheet with 年 / 月 / 週 columns, so each column
  * stays a handful of rows no matter how far the history reaches. No ‹ ›
- * here — horizontal swiping on the pager itself covers single steps. A
- * 未記入 badge marks weeks whose reflection isn't saved yet.
+ * here — horizontal swiping on the pager itself covers single steps.
  */
 export function WeekPicker({ weeks, index, today, onSelect }: Props) {
   const theme = useTheme();
   const [pickerOpen, setPickerOpen] = useState(false);
-
-  const reflectedWeeks = useReflectedWeeks();
 
   const groups = useMemo(() => groupWeeksByMonth(weeks), [weeks]);
   const years = useMemo(() => [...new Set(groups.map((g) => g.year))], [groups]);
@@ -99,11 +94,6 @@ export function WeekPicker({ weeks, index, today, onSelect }: Props) {
     if (i >= 0 && i !== index) onSelect(i, false);
   };
 
-  // Only mark when the list is actually known — a loading/failed list
-  // rendering everything as 未記入 would be a lie.
-  const unreflected = (week: WeekRange) =>
-    reflectedWeeks != null && !reflectedWeeks.has(week.start);
-
   const months = monthsOf(selYear);
   const weekOptions = weeksOf(selYear, selMonth);
 
@@ -118,14 +108,11 @@ export function WeekPicker({ weeks, index, today, onSelect }: Props) {
           <ThemedText type="subtitle">{weekName(range)}</ThemedText>
           <ChevronDown size={16} color={theme.textSecondary} strokeWidth={2} />
         </View>
-        <View style={styles.subtitleRow}>
-          <ThemedText themeColor="textSecondary" type="small">
-            {isThisYear ? '' : `${range.start.slice(0, 4)}年 `}
-            {formatWeekLabel(range)}
-            {relative ? `・${relative}` : ''}
-          </ThemedText>
-          {unreflected(range) ? <UnreflectedBadge /> : null}
-        </View>
+        <ThemedText themeColor="textSecondary" type="small">
+          {isThisYear ? '' : `${range.start.slice(0, 4)}年 `}
+          {formatWeekLabel(range)}
+          {relative ? `・${relative}` : ''}
+        </ThemedText>
       </Pressable>
 
       <WheelSheet
@@ -158,7 +145,6 @@ export function WeekPicker({ weeks, index, today, onSelect }: Props) {
               items={weekOptions.map((week, i) => ({
                 key: week.start,
                 label: `第${i + 1}週`,
-                badge: unreflected(week) ? '未記入' : undefined,
               }))}
               initialIndex={Math.min(selWeekIdx, Math.max(0, weekOptions.length - 1))}
               onChange={setSelWeekIdx}
@@ -176,11 +162,6 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.one,
-  },
-  subtitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.one,

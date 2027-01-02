@@ -25,10 +25,14 @@ export function mergePendingReflection(
   };
 }
 
-/** The week's reflection, including a save that hasn't reached Notion yet. */
-export function useWeeklyReflection(range: WeekRange) {
+/**
+ * The week's reflection, including a save that hasn't reached Notion yet.
+ * `enabled` is whether the journal has a place for them at all.
+ */
+export function useWeeklyReflection(range: WeekRange, enabled: boolean) {
   const query = useQuery({
     queryKey: queryKeys.reflection(range.start),
+    enabled,
     queryFn: async () =>
       (await (await currentStore()).readReflection(range)) ??
       emptyWeeklyReflection(range.start, range.end),

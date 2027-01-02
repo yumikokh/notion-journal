@@ -5,7 +5,6 @@ import { journalFixture, onDate } from '@/testing/journal-fixture';
 import {
   emptyWeeklyReflection,
   fieldsToProperties,
-  hasSavedReflection,
   mappedFields,
   pageToWeeklyReflection,
   reflectionDate,
@@ -51,17 +50,6 @@ describe('a database without some of the columns', () => {
 
 it('writes a cleared field as empty, and leaves unmentioned ones out', () => {
   expect(fieldsToProperties({ good: '' }, reflection)).toEqual({ よかったこと: { rich_text: [] } });
-});
-
-describe('hasSavedReflection', () => {
-  const saved = { ...empty, notionPageId: 'page-1' };
-
-  it('needs a page with something on it', () => {
-    expect(hasSavedReflection({ ...empty, good: 'まだ送っていない' })).toBe(false);
-    expect(hasSavedReflection(saved)).toBe(false);
-    expect(hasSavedReflection({ ...saved, tryNext: '早寝' })).toBe(true);
-    expect(hasSavedReflection({ ...saved, bodyMarkdown: '本文だけ' })).toBe(true);
-  });
 });
 
 describe('splitBody', () => {

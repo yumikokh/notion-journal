@@ -10,7 +10,6 @@ import {
 } from '@/features/notion/journal-api';
 import { emptySnapshot, pageToSnapshot } from '@/features/notion/mapping';
 import {
-  fetchReflectionDates,
   fetchWeeklyReflection,
   saveWeeklyReflection,
 } from '@/features/notion/reflection-api';
@@ -76,7 +75,6 @@ export const notionStore: JournalStore = {
         },
       ),
     ),
-  readReflectionDates: () => withReflection(fetchReflectionDates),
   saveReflection: (range, fields, summary) =>
     withReflection((client, reflection) =>
       saveWeeklyReflection(client, reflection, range, fields, summary),

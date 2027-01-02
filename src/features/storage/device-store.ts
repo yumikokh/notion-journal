@@ -329,6 +329,7 @@ export class DeviceStore implements JournalStore {
     };
   }
 
+  /** The Monday of every week that has a reflection. */
   async readReflectionDates(): Promise<string[]> {
     const rows = await this.db.getAllAsync<{ week_start: string }>(
       'SELECT week_start FROM reflections ORDER BY week_start',

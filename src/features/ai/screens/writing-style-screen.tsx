@@ -27,7 +27,8 @@ export function WritingStyleScreen() {
   return (
     <SubScreen>
       <ThemedText type="small" themeColor="textSecondary">
-        1日のまとめと、週のふりかえりの下書きを、AIがどう書くかを決めます。
+        {provider === 'claude' ? '1日のまとめと、週のまとめを' : '1日のまとめを'}
+        、AIがどう書くかを決めます。
       </ThemedText>
       <Section title="文体と長さ">
         <StyleCard style={style} provider={provider} onChange={change} />

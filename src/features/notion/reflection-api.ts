@@ -3,14 +3,13 @@
 import {
   fieldsToProperties,
   pageToWeeklyReflection,
-  reflectionDate,
   type ReflectionFields,
   type WeeklyReflection,
 } from '@/features/reflect/weekly-reflection';
 import { formatWeekLabel, type WeekRange } from '@/features/reflect/week-range';
 import { nextDateKey } from '@/lib/date';
 
-import { queryAll, type NotionClient } from './client';
+import type { NotionClient } from './client';
 import { chunkText } from './mapping';
 import type { ReflectionMapping } from './mapping-config';
 import type { NotionPage } from './types';
@@ -52,20 +51,6 @@ export async function fetchWeeklyReflection(
   return pageToWeeklyReflection(page, markdown, range.start, range.end, reflection);
 }
 
-/** Dates of every weekly reflection — the marks in the week picker. */
-export async function fetchReflectionDates(
-  client: NotionClient,
-  reflection: ReflectionMapping,
-): Promise<string[]> {
-  const filters = weeklyFilter(reflection);
-  const pages = await queryAll<NotionPage>(client, reflection.dataSourceId, {
-    filter: filters[0],
-  });
-  return pages
-    .map((page) => reflectionDate(page, reflection))
-    .filter((date): date is string => date !== null);
-}
-
 /**
  * Save the given fields for a week, creating its page if needed. The page is
  * always looked up first, so repeating a save can't create a second page.
@@ -104,22 +89,25 @@ export async function saveWeeklyReflection(
   return pageId;
 }
 
+const BOLD_START = /^\*\*(.+?)\*\*/;
+
+/** One paragraph to a line, which may begin with something in bold. */
 function summaryBlocks(summary: string): unknown[] {
-  return [
-    {
-      object: 'block',
-      type: 'heading_2',
-      heading_2: { rich_text: [{ type: 'text', text: { content: 'サマリー' } }] },
-    },
-    ...summary
-      .split('\n')
-      .filter((line) => line.trim() !== '')
-      .map((line) => ({
+  return summary
+    .split('\n')
+    .filter((line) => line.trim() !== '')
+    .map((line) => {
+      const [marked, bold] = line.match(BOLD_START) ?? ['', ''];
+      const plain = chunkText(line.slice(marked.length));
+      return {
         object: 'block',
         type: 'paragraph',
         paragraph: {
-          rich_text: chunkText(line).map((content) => ({ type: 'text', text: { content } })),
+          rich_text: [
+            ...(bold ? [{ type: 'text', text: { content: bold }, annotations: { bold: true } }] : []),
+            ...plain.map((content) => ({ type: 'text', text: { content } })),
+          ],
         },
-      })),
-  ];
+      };
+    });
 }

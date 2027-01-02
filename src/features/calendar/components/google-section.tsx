@@ -36,7 +36,7 @@ export function GoogleSection() {
   const handleDisconnect = () => {
     Alert.alert(
       'Google カレンダーを切断',
-      '保存された認証情報を削除します。つなぎ直すまで、タイムラインとふりかえりに予定が出なくなります。',
+      '保存された認証情報を削除します。つなぎ直すまで、タイムラインに予定が出なくなります。',
       [
         { text: 'キャンセル', style: 'cancel' },
         {
@@ -90,7 +90,7 @@ export function GoogleSection() {
         </View>
 
         <ThemedText type="small" themeColor="textSecondary">
-          その日の予定をタイムラインに並べ、ふりかえりの材料にします。予定は読むだけです。Googleの接続情報は、このアプリのサーバーに保存します。
+          その日の予定をタイムラインに並べ、1日のまとめの材料にします。予定は読むだけです。Googleの接続情報は、このアプリのサーバーに保存します。
         </ThemedText>
 
         {actionError && (

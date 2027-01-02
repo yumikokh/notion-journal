@@ -139,7 +139,6 @@ async function deliverToDevice(queryClient: QueryClient, operation: Operation): 
     const saved = await store.readReflection(range);
     await queryClient.cancelQueries({ queryKey });
     queryClient.setQueryData(queryKey, saved);
-    void queryClient.invalidateQueries({ queryKey: queryKeys.reflectionDates });
     return;
   }
   if (operation.kind === 'post') {
@@ -174,6 +173,7 @@ async function deliverToNotion(queryClient: QueryClient, operation: Operation): 
         bodyMarkdown: appendPostToBody(day.bodyMarkdown, post),
       }));
       await patchCachedMonth(queryClient, date, pageId, {});
+      void queryClient.invalidateQueries({ queryKey: queryKeys.allBodies });
       return;
     }
     case 'day': {
@@ -198,7 +198,6 @@ async function deliverToNotion(queryClient: QueryClient, operation: Operation): 
           notionPageId: pageId,
         }),
       );
-      void queryClient.invalidateQueries({ queryKey: queryKeys.reflectionDates });
       return;
     }
   }

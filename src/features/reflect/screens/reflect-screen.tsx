@@ -3,42 +3,29 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  RefreshControl,
-  ScrollView,
   StyleSheet,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ScreenContainer } from '@/components/screen-container';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useJournalRange } from '@/features/journal/use-journal-range';
-import { useTheme } from '@/hooks/use-theme';
 import { useTodayKey } from '@/hooks/use-today-key';
 import { parseDateKey } from '@/lib/date';
 
-import { ReflectionEditor } from '../components/reflection-editor';
-import { SavedReflection } from '../components/saved-reflection';
-import { WeekInsights } from '../components/week-insights';
+import { WeekPage } from '../components/week-page';
 import { WeekPicker } from '../components/week-picker';
-import { useWeeklyReflection } from '../use-weekly-reflection';
-import {
-  listRecentWeeks,
-  listWeeksSince,
-  reachBack,
-  relativeWeekLabel,
-  type WeekRange,
-} from '../week-range';
-import { hasSavedReflection } from '../weekly-reflection';
+import { listRecentWeeks, listWeeksSince, reachBack, type WeekRange } from '../week-range';
 
 /** Fallback reach when the earliest-entry date is unknown (~2 years). */
 const MAX_WEEKS_BACK = 104;
 
 /**
- * Weekly reflection, one week per page — swiped horizontally like the
+ * What each week amounted to, one week per page — swiped horizontally like the
  * journal list. The range runs from the user's first journal entry to the
  * current week, so the picker's bound is the data itself rather than an
  * arbitrary window.
@@ -155,7 +142,6 @@ function ReflectPager({ weeks, today }: { weeks: WeekRange[]; today: Date }) {
               data={weeks}
               keyExtractor={(w) => w.start}
               renderItem={renderPage}
-              keyboardShouldPersistTaps="handled"
               getItemLayout={(_, index) => ({
                 length: pageWidth,
                 offset: pageWidth * index,
@@ -175,78 +161,6 @@ function ReflectPager({ weeks, today }: { weeks: WeekRange[]; today: Date }) {
   );
 }
 
-type WeekPageProps = {
-  range: WeekRange;
-  today: Date;
-  width: number;
-  /** Whether this is the page on screen. */
-  active: boolean;
-};
-
-/** One swipeable page: a week's reflection, saved or still to be written. */
-function WeekPage({ range, today, width, active }: WeekPageProps) {
-  const theme = useTheme();
-  // The shell's SafeAreaView only covers the top edge (the pager spans the
-  // full width/height), so the scroll content must clear the floating tab
-  // bar itself: on a tab, the bottom inset includes it.
-  const insets = useSafeAreaInsets();
-  const { reflection, pending, query } = useWeeklyReflection(range);
-  const [editing, setEditing] = useState(false);
-  const scrollRef = useRef<ScrollView>(null);
-  const isSaved = pending !== null || hasSavedReflection(reflection);
-
-  return (
-    <View style={{ width }}>
-      <ScrollView
-        ref={scrollRef}
-        showsVerticalScrollIndicator={false}
-        automaticallyAdjustKeyboardInsets
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
-        contentContainerStyle={[
-          styles.scroll,
-          { paddingBottom: insets.bottom + Spacing.four },
-        ]}
-        refreshControl={
-          <RefreshControl
-            refreshing={false}
-            onRefresh={() => void query.refetch()}
-            tintColor={theme.textSecondary}
-          />
-        }>
-        {query.isLoading && !pending ? (
-          <View style={styles.center}>
-            <ActivityIndicator color={theme.text} />
-          </View>
-        ) : isSaved && !editing ? (
-          <SavedReflection
-            reflection={reflection}
-            unsent={Boolean(pending?.error)}
-            onEdit={() => setEditing(true)}
-          />
-        ) : (
-          <ReflectionEditor
-            range={range}
-            saved={reflection}
-            canSave={query.data !== undefined}
-            isCurrentWeek={relativeWeekLabel(range, today) === '今週'}
-            active={active}
-            cancellable={isSaved}
-            onDone={() => {
-              setEditing(false);
-              // The result is shorter than the form, so stay at its top.
-              scrollRef.current?.scrollTo({ y: 0, animated: false });
-            }}
-          />
-        )}
-
-        {/* The week's raw data sits underneath as its evidence. */}
-        <WeekInsights range={range} today={today} />
-      </ScrollView>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   root: {
     flex: 1,
@@ -261,22 +175,10 @@ const styles = StyleSheet.create({
   pagerContainer: {
     flex: 1,
   },
-  scroll: {
-    paddingTop: Spacing.two,
-    gap: Spacing.four,
-    // Page-local padding — the pager itself spans the full screen width.
-    // (Bottom padding is added inline from the safe-area insets.)
-    paddingHorizontal: Spacing.four,
-  },
   empty: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     padding: Spacing.four,
-  },
-  center: {
-    alignItems: 'center',
-    gap: Spacing.two,
-    paddingVertical: Spacing.five,
   },
 });

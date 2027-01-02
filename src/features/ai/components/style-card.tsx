@@ -64,7 +64,7 @@ export function StyleCard({ style, provider, onChange }: Props) {
       </View>
       <ThemedText type="small" themeColor="textSecondary">
         {provider === 'claude'
-          ? '「おまかせ」は、1日のまとめが「だ・である」、週の下書きが「です・ます」です。'
+          ? '1日のまとめと、週のまとめの両方に使います。「おまかせ」は「だ・である」です。'
           : 'このiPhoneのAIは、選んだとおりに書かないこともあります。Claudeにすると「話しことば」と「くわしく」も選べます。'}
       </ThemedText>
     </View>

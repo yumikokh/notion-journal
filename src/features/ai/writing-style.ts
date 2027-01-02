@@ -22,7 +22,7 @@ export const TONE_LABELS: Record<Tone, string> = {
 export const LENGTH_LABELS: Record<Length, string> = { short: '短め', long: 'くわしく' };
 
 export type WritingStyle = {
-  /** null: whatever suits the text, which is plain for a day and polite for a week. */
+  /** null: whatever suits the text, which is plain. */
   tone: Tone | null;
   /** null: in between. */
   length: Length | null;

@@ -106,6 +106,18 @@ describe('what the screens show after a delivery', () => {
     expect(cachedMonth()).toMatchObject([{ date: DATE, feeling: '(TT)', feelingColor: 'blue' }]);
   });
 
+  it('has the texts of the week read again after a post', async () => {
+    const key = queryKeys.bodies('2026-06-08', ['page']);
+    queryClient.setQueryData(key, {});
+    await deliverOperation(queryClient, {
+      ...base,
+      kind: 'post',
+      date: DATE,
+      post: { time: '10:00', feeling: null, text: '雨' },
+    });
+    expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+  });
+
   it('matches Notion for a reflection, too', async () => {
     const operation: ReflectionOperation = {
       ...base,

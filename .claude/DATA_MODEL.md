@@ -20,7 +20,9 @@
 | 使う AI | 端末: **AsyncStorage** `nikki.ai_provider` | `device` / `claude`。なければ `device`。キーはアプリを消しても Keychain に残るので、別に持つ。入れ直したら、同意するまで送らない |
 | 文章の書き方（文体・長さ・自分のルール） | 端末: **AsyncStorage** `nikki.writing_style` | 使う AI が守れない分は、送る前に外す（消しはしない）。`src/features/ai/writing-style.ts` |
 | 未送信の書き込み | 端末: **AsyncStorage** `nikki.outbox` | 届いたことを確かめてから消す。`src/features/outbox/` |
-| 書きかけのふりかえり | 端末: **AsyncStorage** `nikki.reflection-draft.<週の月曜>` | 保存前の下書き |
+| 週のまとめ | 端末: **AsyncStorage** `nikki.week_digest.<週の月曜>` | AI の答えと、その元にした文章、日記に残した文章。同じものを何度も AI に送らないためと、残したページが自分の書いたものかを見分けるため。`src/features/reflect/digest-store.ts` |
+| 週のまとめを残し始めた日 | 端末: **AsyncStorage** `nikki.week_digest_since` | これより前に終わった週は、自動では残さない |
+| 書きかけのふりかえり | 端末: **AsyncStorage** `nikki.reflection-draft.<週の月曜>` | 入力欄があったころの、保存していない下書き。読むだけで、もう書かない |
 | 自動でまとめた記録（直近7日） | 端末: **AsyncStorage** `nikki.auto_summary_log` | 元にした本文と、書いた DIARY。本人が直したかどうかを見分けるため。`src/features/auto-summary/` |
 | 自動のまとめが止まっている理由 | 端末: **AsyncStorage** `nikki.auto_summary_problem` | 本人が直す必要があるときだけ。まとめられたら消す |
 | DB選択と列の対応づけ | 端末: **AsyncStorage** `notion-journal.notion_mapping` | `src/features/notion/mapping-config.ts` |
@@ -72,7 +74,7 @@ query で100ページずつ届くが、本文は1ページに1リクエストか
 - `daily`: `date`（必須）/ `feeling` / `diary` / `tasks`（relation）/ `habits`（checkbox の列名の配列）
 - `reflection`（任意）: `date`（必須）/ `type` / `good` / `problem` / `tryNext` / `nextGoal`
 
-**値が `null` の項目は、その機能ごと画面に出さない。** ふりかえり DB を選んでいなければタブも出ない。
+**値が `null` の項目は、その機能ごと画面に出さない。** ふりかえり DB だけは例外で、選んでいなくても週のまとめは読める（Notion に残らないだけ）。
 初回は列名と選択肢から推測する（`suggestMapping`）。確信が持てない列は `null` のままにし、推測で埋めない。
 
 ## 1日のページ
@@ -108,7 +110,13 @@ query で100ページずつ届くが、本文は1ページに1リクエストか
 
 ## 週のふりかえり
 
-`WeeklyReflection`（`src/features/reflect/weekly-reflection.ts`）。日付は週の日曜、`type` は Weekly。
-4欄は手で書く。AI の下書きは任意で、結果は同じ4欄に入る。まとめ文は本文が空のときだけ書く。
-AI は `src/features/ai/generate.ts` を通す。iPhone の中のモデルなら、材料も結果も端末の外に出ない（Notion に保存した分を除く）。
-Claude を選んだ人の材料は、写真とファイルのリンクを除いてから Anthropic へ送る。
+画面に出すものは、読んだ日記からそのつど組み立てる（`src/features/reflect/`）。
+
+1. `weekItems` — 投稿を、日付と気分つきの一覧にする。投稿の形をしていない日記は、その日の本文を1件とみなす
+2. `buildWeekFacts` — 気分・習慣・写真・数。AI は関わらない
+3. `digestWeek` — まとめの文と話題分け。Claude を選んだ人だけ。投稿に番号をつけて送り、話題ごとに番号を答えさせて、もとの投稿に結びつける。どの投稿とも結びつかない話題は捨てる。「かなしい」「いらいら」の投稿は `digestItems` で外してから送る
+
+AI は `src/features/ai/generate.ts` を通す。写真とファイルのリンクは、そこで除いてから Anthropic へ送る。
+
+週が終わると、`finishWeek` が文章にして（`digestPage`）、outbox から `WeeklyReflection`（`weekly-reflection.ts`）の
+本文に書く。日付は週の日曜、`type` は Weekly。4つの欄には書かない。本文が空でなければ何もしない。

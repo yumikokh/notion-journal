@@ -1,14 +1,13 @@
 import { addDays, toDateKey } from '@/lib/date';
 
 /**
- * Monday-anchored week range used by the weekly AI analysis.
+ * Monday-anchored week range.
  *
  * The reminder system already treats Sunday as the "look-back" day
  * (default weeklyDay = 7) so weeks run Monday → Sunday: by Sunday
- * evening the whole week is complete and ready to be analyzed.
+ * evening the whole week is complete and ready to be looked back on.
  *
- * Both ends are inclusive `YYYY-MM-DD` keys. The Edge Function expands
- * `weekEnd` to an exclusive Date filter on the server side.
+ * Both ends are inclusive `YYYY-MM-DD` keys.
  */
 
 export type WeekRange = {
@@ -107,21 +106,6 @@ export function formatWeekLabel(range: WeekRange): string {
   const [, sm, sd] = range.start.split('-').map(Number);
   const [, em, ed] = range.end.split('-').map(Number);
   return `${sm}/${sd} - ${em}/${ed}`;
-}
-
-/**
- * Elapsed days of the week as of `today` — the habit-rate denominator.
- * Past weeks are complete (7); the current week counts Monday→today; a
- * week that hasn't started yet is 0.
- */
-export function weekElapsedDays(range: WeekRange, today: Date): number {
-  const [y, m, d] = range.start.split('-').map(Number);
-  const start = new Date(y, m - 1, d);
-  const day = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  if (day < start) return 0;
-  // Round to absorb DST shifts inside the week.
-  const elapsed = Math.round((day.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
-  return Math.min(7, elapsed);
 }
 
 /**
