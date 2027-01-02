@@ -1,17 +1,21 @@
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
+import type { SFSymbol } from 'expo-symbols';
 
 import { useJournalFeatures } from '@/features/storage/use-journal-home';
 import { useTheme } from '@/hooks/use-theme';
+import { useTodayKey } from '@/hooks/use-today-key';
 
 /**
  * Bottom tab bar: 今日 / カレンダー / ふりかえり / 設定 / 検索 — the system tab
  * bar (genuine Liquid Glass), centered as UIKit lays it out. It sets 検索
  * apart and turns it into the search field. ふりかえり is only there for
- * people who have a database for it.
+ * people who have a database for it. 今日 wears the date, as it does in Tanzaku.
  */
 export default function AppTabs() {
   const colors = useTheme();
   const hasReflections = useJournalFeatures().reflectionFields !== null;
+  // There is a symbol for every day of a month.
+  const today = `${Number(useTodayKey().slice(8))}.calendar` as SFSymbol;
 
   return (
     <NativeTabs
@@ -29,7 +33,7 @@ export default function AppTabs() {
         selected: { color: colors.accent },
       }}>
       <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Icon sf="square.and.pencil" />
+        <NativeTabs.Trigger.Icon sf={today} />
         <NativeTabs.Trigger.Label>今日</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
 

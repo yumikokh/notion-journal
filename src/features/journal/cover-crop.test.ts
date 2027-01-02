@@ -1,9 +1,11 @@
 import { describe, expect, it } from '@jest/globals';
 
 import {
+  beforeTurning,
   computeCropRect,
   coverBaseScale,
   placeBehindBox,
+  turnedSize,
   withRoomForCalendar,
 } from './cover-crop';
 
@@ -124,5 +126,47 @@ describe('placeBehindBox', () => {
     expect(place.scale).toBeCloseTo(0.07);
     expect(place.left).toBeCloseTo(50 - 140);
     expect(place.top).toBeCloseTo(0);
+  });
+});
+
+describe('turning', () => {
+  const photo = { width: 4000, height: 3000 };
+
+  it('swaps the sides with every quarter turn', () => {
+    expect(turnedSize(photo, 0)).toEqual(photo);
+    expect(turnedSize(photo, 1)).toEqual({ width: 3000, height: 4000 });
+    expect(turnedSize(photo, 2)).toEqual(photo);
+  });
+
+  it('finds the chosen part in the photo as it was taken', () => {
+    // The top left corner of what the user sees, 300 wide and 100 high.
+    const corner = { originX: 0, originY: 0, width: 300, height: 100 };
+    expect(beforeTurning(corner, 0, photo)).toEqual(corner);
+    // Turned left, the top left corner was the top right one.
+    expect(beforeTurning(corner, 1, photo)).toEqual({
+      originX: 3900,
+      originY: 0,
+      width: 100,
+      height: 300,
+    });
+    expect(beforeTurning(corner, 2, photo)).toEqual({
+      originX: 3700,
+      originY: 2900,
+      width: 300,
+      height: 100,
+    });
+    expect(beforeTurning(corner, 3, photo)).toEqual({
+      originX: 0,
+      originY: 2700,
+      width: 100,
+      height: 300,
+    });
+  });
+
+  it('keeps the whole photo whole', () => {
+    for (const turns of [1, 2, 3]) {
+      const whole = { originX: 0, originY: 0, ...turnedSize(photo, turns) };
+      expect(beforeTurning(whole, turns, photo)).toEqual({ originX: 0, originY: 0, ...photo });
+    }
   });
 });

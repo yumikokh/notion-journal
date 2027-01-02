@@ -98,4 +98,23 @@ describe('a day in the calendar', () => {
     show({ feeling: null });
     expect(cell()).toBe('7🌱 朝から散歩した。');
   });
+
+  it('puts nothing between the eye and the photo unless there is something to read on it', () => {
+    const shades = () =>
+      renderer.root.findAll(
+        ({ type, props }) =>
+          typeof type === 'string' &&
+          JSON.stringify(props.style ?? null).includes('experimental_backgroundImage'),
+      ).length;
+    const cover = { coverUrl: 'https://example.com/a.jpg' };
+    show(cover, { showCover: true, showDiary: false, showMark: false, habits: [] });
+    expect(shades()).toBe(0);
+    act(() => renderer.unmount());
+    // The mode shows more, but this day has none of it.
+    show({ ...cover, diary: '', habits: {} }, { showCover: true });
+    expect(shades()).toBe(0);
+    act(() => renderer.unmount());
+    show(cover, { showCover: true });
+    expect(shades()).toBe(1);
+  });
 });

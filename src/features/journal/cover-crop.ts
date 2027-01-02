@@ -72,6 +72,35 @@ export function withRoomForCalendar(band: CropRect, imageHeight: number): CropRe
   return { ...band, originY, height: Math.min(imageHeight - originY, Math.round(half * 2)) };
 }
 
+/** Size of a photo after a number of quarter turns. */
+export function turnedSize(
+  { width, height }: { width: number; height: number },
+  turns: number,
+): { width: number; height: number } {
+  return turns % 2 === 0 ? { width, height } : { width: height, height: width };
+}
+
+/**
+ * Where a part of the turned photo is in the photo before it was turned.
+ * `turns` counts quarter turns to the left, `size` is the unturned photo's.
+ */
+export function beforeTurning(
+  rect: CropRect,
+  turns: number,
+  size: { width: number; height: number },
+): CropRect {
+  if (turns === 0) return rect;
+  // A turn to the left takes the right edge to the top.
+  const last = turnedSize(size, turns - 1);
+  const turnedBack = {
+    originX: last.width - rect.originY - rect.height,
+    originY: rect.originX,
+    width: rect.height,
+    height: rect.width,
+  };
+  return beforeTurning(turnedBack, turns - 1, size);
+}
+
 /**
  * Scale and position that make the whole photo, behind a box, show in it
  * what the box will show of the saved `rect`.
