@@ -28,7 +28,7 @@ export function WeekPhotos({ photos }: { photos: WeekPhoto[] }) {
                 contentFit="cover"
                 transition={150}
                 accessibilityLabel={`${weekdayOf(date)}曜の写真`}
-                style={styles.image}
+                style={[styles.image, row.length === 1 && styles.alone]}
               />
               <ThemedText style={styles.caption} themeColor="textSecondary" numberOfLines={2}>
                 {weekdayOf(date)}　{caption}
@@ -58,6 +58,11 @@ const styles = StyleSheet.create({
     aspectRatio: 4 / 3,
     borderRadius: Radius.lg,
     borderCurve: 'continuous',
+  },
+  // At full width, the shape covers are cropped to; any taller and the photo
+  // pushes the rest of the week off the screen.
+  alone: {
+    aspectRatio: 16 / 9,
   },
   caption: {
     fontSize: 13,
