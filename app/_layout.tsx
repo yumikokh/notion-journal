@@ -9,6 +9,7 @@ import { useAutoSummary } from '@/features/auto-summary/use-auto-summary';
 import { useNotificationTap } from '@/features/notifications/use-notification-tap';
 import { useReminderSync } from '@/features/notifications/use-reminder-sync';
 import { useOutboxSync } from '@/features/outbox/instance';
+import { useFinishWeek } from '@/features/reflect/use-finish-week';
 import { PaletteProvider } from '@/features/settings/palette-context';
 import { useSetupState } from '@/features/storage/use-journal-home';
 import { useTheme } from '@/hooks/use-theme';
@@ -68,6 +69,7 @@ function BackgroundWork() {
   useReminderSync();
   useNotificationTap();
   useAutoSummary();
+  useFinishWeek();
 
   const pathname = usePathname();
   useEffect(() => {

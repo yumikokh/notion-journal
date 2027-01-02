@@ -22,7 +22,7 @@ const DEVICE_NOTES: Record<AiAvailability, string> = {
   unsupported: 'このiPhoneには、使えるAIが入っていません。',
 };
 
-/** Which AI writes the summaries and drafts. */
+/** Which AI writes the summaries. */
 export function AiChoiceCard() {
   const theme = useTheme();
   const provider = useAiProvider();
@@ -138,9 +138,9 @@ function Option({
  * button that lets it. Keep it in step with what `generate()` sends.
  */
 const TERMS = [
-  ['送るもの', 'まとめる日や週に書いたこと（気分・習慣・DIARYを含む）、カレンダーの予定、「文章の書き方」に書いた自分のルールや指示。写真やファイルは送りません。'],
+  ['送るもの', 'まとめる日や週に書いたこと（気分とDIARYを含む）と、「文章の書き方」に書いた自分のルールや指示。1日のまとめでは、カレンダーの予定も送ります。週のまとめでは、「かなしい」「いらいら」をつけた投稿は送りません。写真やファイルは、どちらでも送りません。'],
   ['送り先', 'Claudeを作っている米国の会社、Anthropic。このiPhoneから直接送り、Nikkiの開発者には届きません。'],
-  ['送るとき', '「まとめる」や「AIで下書き」を押したとき。「毎日自動でまとめる」がオンなら、毎日自動でも送ります。'],
+  ['送るとき', '1日のまとめは、「まとめる」を押したとき。「毎日自動でまとめる」がオンなら、毎日自動でも送ります。週のまとめは、「ふりかえり」で今週か先週を開いたときと、週が終わったあとにNikkiを開いたときに、自動で送ります。それより前の週は、「AIでまとめる」を押したときだけ送ります。'],
   ['送ったあと', '30日残り、そのあと消えます。規約違反が疑われたものは最長2年残り、Anthropicの担当者が読むことがあります。AIの学習には使われません。'],
   ['料金', '使った分を、キーの持ち主がAnthropicに払います。'],
 ] as const;

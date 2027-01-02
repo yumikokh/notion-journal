@@ -1,4 +1,4 @@
-import type { NotionMapping } from '@/features/notion/mapping-config';
+import { habitKey, type HabitDef, type NotionMapping } from '@/features/notion/mapping-config';
 import {
   REFLECTION_FIELD_KEYS,
   mappedFields,
@@ -27,4 +27,9 @@ export function featuresOf(
     diary: Boolean(mapping?.daily?.properties.diary),
     reflectionFields: mapping?.reflection ? mappedFields(mapping.reflection) : null,
   };
+}
+
+/** The habits tracked on this device, in the form they have everywhere else. */
+export function namedHabits(names: string[]): HabitDef[] {
+  return names.map((name) => ({ key: habitKey(name), name }));
 }

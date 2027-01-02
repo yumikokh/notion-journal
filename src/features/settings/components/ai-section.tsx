@@ -25,7 +25,7 @@ export function AiSection() {
         AI
       </ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        1日のまとめと、週のふりかえりの下書きに使います。なくても、すべて自分で書けます。
+        1日のまとめに使います。Claudeにすると、週のまとめにも使います。なくても日記は書けます。
       </ThemedText>
       <AiChoiceCard />
       {ready && (

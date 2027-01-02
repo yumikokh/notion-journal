@@ -29,23 +29,19 @@ export async function readDayEvents(dateKey: string): Promise<CalendarEvent[]> {
 }
 
 /**
- * Calendar events from `startKey` through `endKey`. Gated on Google Calendar
- * being connected — until then no requests fire. Cached per range, so
- * reopening the same day or week reads from cache.
+ * The calendar events of a day. Gated on Google Calendar being connected —
+ * until then no requests fire. Cached per day, so reopening one reads from
+ * cache.
  */
-export function useRangeEvents(startKey: string, endKey: string, enabled = true) {
+export function useDayEvents(dateKey: string, enabled = true) {
   const { status } = useGoogleConnection();
   const connected = status.data?.connected === true;
   const query = useQuery<CalendarEvent[]>({
-    queryKey: ['events', startKey, endKey],
-    queryFn: () => fetchEvents(startKey, endKey),
+    queryKey: ['events', dateKey],
+    queryFn: () => fetchEvents(dateKey, dateKey),
     enabled: enabled && connected,
     staleTime: 1000 * 60 * 5,
     retry: 1,
   });
   return { ...query, connected };
-}
-
-export function useDayEvents(dateKey: string, enabled = true) {
-  return useRangeEvents(dateKey, dateKey, enabled);
 }

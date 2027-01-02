@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 
-import { habitKey, habitsOf, type HabitDef } from '@/features/notion/mapping-config';
+import { habitsOf, type HabitDef } from '@/features/notion/mapping-config';
 import { useNotionCredentials, useNotionMapping } from '@/features/notion/use-notion-connection';
 import { queryKeys } from '@/lib/query-keys';
 
@@ -12,7 +12,7 @@ import {
   subscribeJournalHome,
   type JournalHome,
 } from './home';
-import { featuresOf, type JournalFeatures } from './journal-features';
+import { featuresOf, namedHabits, type JournalFeatures } from './journal-features';
 
 /** Where the journal lives; undefined while it is being read. */
 export function useJournalHome(): JournalHome | undefined {
@@ -49,7 +49,7 @@ export function useHabits(): HabitDef[] {
   return useMemo(
     () =>
       home === 'device'
-        ? deviceHabits.map((name) => ({ key: habitKey(name), name }))
+        ? namedHabits(deviceHabits)
         : habitsOf(mapping?.daily ?? null),
     [home, mapping, deviceHabits],
   );

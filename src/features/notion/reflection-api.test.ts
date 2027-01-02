@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { journalFixture, onDate, written } from '@/testing/journal-fixture';
 
-import { fetchReflectionDates, fetchWeeklyReflection, saveWeeklyReflection } from './reflection-api';
+import { fetchWeeklyReflection, saveWeeklyReflection } from './reflection-api';
 
 const WEEK = { start: '2026-06-08', end: '2026-06-14' };
 
@@ -33,10 +33,12 @@ describe('saveWeeklyReflection', () => {
     expect(notion.writes()).toEqual([]);
   });
 
-  it('writes the summary under a heading on an empty page', async () => {
+  it('writes the summary on an empty page, with what is bold in it', async () => {
     const { notion, client, reflection } = journalFixture();
-    const pageId = await saveWeeklyReflection(client, reflection, WEEK, {}, '静かな週。\n\nよく寝た。');
-    expect(notion.bodyOf(pageId)).toBe('## サマリー\n静かな週。\nよく寝た。');
+    const summary = '静かな週。\n\n**仕事**　書類が通った。';
+    const pageId = await saveWeeklyReflection(client, reflection, WEEK, {}, summary);
+    expect(notion.bodyOf(pageId)).toBe('静かな週。\n**仕事**　書類が通った。');
+    expect(JSON.stringify(notion.writes())).toContain('"annotations":{"bold":true}');
   });
 
   it('works on a database without a type column', async () => {
@@ -56,7 +58,6 @@ describe('reading', () => {
       Type: { select: { name: 'Monthly' } },
     });
     expect(await fetchWeeklyReflection(client, reflection, WEEK)).toBeNull();
-    expect(await fetchReflectionDates(client, reflection)).toEqual([]);
   });
 
   it('reads what somebody else wrote straight into Notion', async () => {
@@ -76,6 +77,5 @@ describe('reading', () => {
       bodyMarkdown: '本文',
       weekStart: WEEK.start,
     });
-    expect(await fetchReflectionDates(client, reflection)).toEqual(['2026-06-12']);
   });
 });

@@ -52,8 +52,6 @@ export type JournalStore = {
   removeCover(entry: { date: string; pageId: string }): Promise<void>;
 
   readReflection(range: WeekRange): Promise<WeeklyReflection | null>;
-  /** One date inside every week that has a reflection. */
-  readReflectionDates(): Promise<string[]>;
   saveReflection(
     range: WeekRange,
     fields: Partial<ReflectionFields>,

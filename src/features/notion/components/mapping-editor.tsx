@@ -110,7 +110,7 @@ export function MappingEditor({ mapping, onChange }: MappingEditorProps) {
       <Card
         title="週のふりかえり"
         sourceName={reflection?.dataSourceName ?? null}
-        emptyName="使わない"
+        emptyName="残さない"
         onPickSource={() => setPicking({ what: 'source', section: 'reflection' })}>
         {reflection &&
           reflectionFields(reflection).map((field) => (
@@ -233,7 +233,7 @@ function SourceSheet({ section, currentId, onSelect, onClose }: SourceSheetProps
     selected: source.id === currentId,
   }));
   if (section === 'reflection' && options.length > 0) {
-    options.push({ key: NONE, label: '使わない', selected: currentId === null });
+    options.push({ key: NONE, label: '残さない', selected: currentId === null });
   }
   return (
     <OptionSheet

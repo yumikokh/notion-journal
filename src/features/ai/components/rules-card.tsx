@@ -40,7 +40,7 @@ export function RulesCard({ initialRules, provider, onChange }: Props) {
     <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
       <ThemedText type="small" themeColor="textSecondary">
         {provider === 'claude'
-          ? '1日のまとめと、週の下書きの両方で守ります。文体や長さと合わないときは、ルールを優先します。'
+          ? '1日のまとめと、週のまとめの両方で守ります。文体や長さと合わないときは、ルールを優先します。'
           : 'このiPhoneのAIはルールを守れないので、Claudeを選んだときだけ使います。先に書いておくこともできます。'}
       </ThemedText>
       {rows.map(({ id, text }, index) => (

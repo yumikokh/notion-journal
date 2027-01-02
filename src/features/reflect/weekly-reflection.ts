@@ -1,11 +1,10 @@
 /**
  * A weekly reflection stored in the user's Notion reflection database.
  *
- * Four short fields the user writes (よかったこと / よくなかったこと /
- * トライできること / 次の具体目標), plus the page body as an optional
- * summary. It doesn't matter who filled them in — the user here, an AI
- * draft, or an assistant writing to Notion directly — the app reads and
- * shows the same columns.
+ * What the app puts there is the page body, once a week is over. Four short
+ * fields (よかったこと / よくなかったこと / トライできること / 次の具体目標) are
+ * from when weeks were reflected on by hand; the app only reads them, whoever
+ * filled them in — the user, or an assistant writing to Notion directly.
  */
 
 import { readDate, readText, richTextPayload } from '@/features/notion/mapping';
@@ -83,14 +82,6 @@ export function hasAnyField(fields: ReflectionFields): boolean {
   return REFLECTION_FIELD_KEYS.some((key) => fields[key].trim() !== '');
 }
 
-/**
- * Whether the week has something to show. The body counts too: a page can
- * hold a written-up reflection with the four fields still blank.
- */
-export function hasSavedReflection(r: WeeklyReflection): boolean {
-  return r.notionPageId !== null && (hasAnyField(r) || r.bodyMarkdown.trim() !== '');
-}
-
 /** Date of a reflection page, whatever its columns are called. */
 export function reflectionDate(page: NotionPage, reflection: ReflectionMapping): string | null {
   return readDate(page, reflection.properties.date);
@@ -100,9 +91,9 @@ const SUMMARY_HEADING = /^#{1,6}\s*サマリー\s*$/;
 const ANY_HEADING = /^#{1,6}\s/;
 
 /**
- * Split a page body into its summary and everything else. The app writes
- * summaries under a サマリー heading; a body without any headings is taken
- * to be a summary as a whole.
+ * Split a page body into its summary and everything else. The app used to
+ * write summaries under a サマリー heading; a body without any headings is
+ * taken to be a summary as a whole.
  */
 export function splitBody(markdown: string): { summary: string; rest: string } {
   const lines = markdown.trim().split('\n');

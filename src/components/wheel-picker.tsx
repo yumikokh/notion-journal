@@ -10,13 +10,10 @@ import {
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
 
 export type WheelPickerItem = {
   key: string;
   label: string;
-  /** Optional pill rendered after the label (e.g. 未記入). */
-  badge?: string;
 };
 
 type WheelPickerProps = {
@@ -50,7 +47,6 @@ export function WheelPicker({
   visibleCount = 5,
   align = 'center',
 }: WheelPickerProps) {
-  const theme = useTheme();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   // Spacer above/below lets the first & last item reach the center band.
   const pad = (itemHeight * (visibleCount - 1)) / 2;
@@ -104,13 +100,6 @@ export function WheelPicker({
               align === 'right' && styles.rowRight,
             ]}>
             <ThemedText>{item.label}</ThemedText>
-            {item.badge ? (
-              <View style={[styles.badge, { backgroundColor: theme.backgroundElement }]}>
-                <ThemedText style={styles.badgeText} themeColor="textSecondary">
-                  {item.badge}
-                </ThemedText>
-              </View>
-            ) : null}
           </View>
         )}
         ListHeaderComponent={<View style={{ height: pad }} />}
@@ -146,15 +135,5 @@ const styles = StyleSheet.create({
     left: Spacing.two,
     right: Spacing.two,
     borderRadius: 10,
-  },
-  badge: {
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 999,
-  },
-  badgeText: {
-    fontSize: 11,
-    lineHeight: 16,
-    fontWeight: '600',
   },
 });

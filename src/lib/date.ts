@@ -53,6 +53,11 @@ export function nextDateKey(key: string): string {
 
 const WEEKDAY_LABELS = ['日', '月', '火', '水', '木', '金', '土'] as const;
 
+/** `月` for a date key. */
+export function weekdayOf(key: string): string {
+  return WEEKDAY_LABELS[parseDateKey(key).getDay()];
+}
+
 /** Day heading with the year, for days far apart: `2026年11月25日 (水)`. */
 export function formatFullDay(date: Date): string {
   return `${date.getFullYear()}年${formatDayHeading(date)}`;

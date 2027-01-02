@@ -6,7 +6,6 @@ import { ChoiceChip } from '@/components/choice-chip';
 import { ThemedText } from '@/components/themed-text';
 import { TimeInline } from '@/components/time-inline';
 import { Radius, Spacing } from '@/constants/theme';
-import { useJournalFeatures } from '@/features/storage/use-journal-home';
 import { useTheme } from '@/hooks/use-theme';
 
 import { rescheduleFromCache } from '../reschedule-from-cache';
@@ -28,7 +27,6 @@ import {
 export function ReminderSection() {
   const theme = useTheme();
   const qc = useQueryClient();
-  const hasReflections = useJournalFeatures().reflectionFields !== null;
   const [settings, setSettings] = useState<ReminderSettings>(DEFAULT_REMINDER_SETTINGS);
   const [loaded, setLoaded] = useState(false);
 
@@ -101,43 +99,41 @@ export function ReminderSection() {
       </View>
 
       {/* Weekly reminder */}
-      {hasReflections && (
-        <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
-          <View style={styles.row}>
-            <ThemedText style={styles.cardTitle}>ウィークリーふりかえり</ThemedText>
-            <Switch
-              style={styles.switch}
-              value={settings.weeklyEnabled}
-              onValueChange={(weeklyEnabled) => update({ ...settings, weeklyEnabled })}
-            />
-          </View>
-
-          {settings.weeklyEnabled && (
-            <>
-              <View style={styles.row}>
-                <ThemedText themeColor="textSecondary">通知時刻</ThemedText>
-                <TimeInline
-                  hhmm={settings.weeklyTime}
-                  onChange={(weeklyTime) => update({ ...settings, weeklyTime })}
-                />
-              </View>
-              <View style={styles.weekdayWrap}>
-                <ThemedText themeColor="textSecondary" type="small">
-                  通知する曜日
-                </ThemedText>
-                <WeekdayPicker
-                  single
-                  value={[settings.weeklyDay]}
-                  onChange={(days) => {
-                    const next = days[0] ?? settings.weeklyDay;
-                    update({ ...settings, weeklyDay: next });
-                  }}
-                />
-              </View>
-            </>
-          )}
+      <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
+        <View style={styles.row}>
+          <ThemedText style={styles.cardTitle}>ウィークリーふりかえり</ThemedText>
+          <Switch
+            style={styles.switch}
+            value={settings.weeklyEnabled}
+            onValueChange={(weeklyEnabled) => update({ ...settings, weeklyEnabled })}
+          />
         </View>
-      )}
+
+        {settings.weeklyEnabled && (
+          <>
+            <View style={styles.row}>
+              <ThemedText themeColor="textSecondary">通知時刻</ThemedText>
+              <TimeInline
+                hhmm={settings.weeklyTime}
+                onChange={(weeklyTime) => update({ ...settings, weeklyTime })}
+              />
+            </View>
+            <View style={styles.weekdayWrap}>
+              <ThemedText themeColor="textSecondary" type="small">
+                通知する曜日
+              </ThemedText>
+              <WeekdayPicker
+                single
+                value={[settings.weeklyDay]}
+                onChange={(days) => {
+                  const next = days[0] ?? settings.weeklyDay;
+                  update({ ...settings, weeklyDay: next });
+                }}
+              />
+            </View>
+          </>
+        )}
+      </View>
     </View>
   );
 }

@@ -21,7 +21,7 @@ jest.mock('@/features/journal/use-journal-range', () => ({
 jest.mock('../components/week-picker', () => ({
   WeekPicker: (props: { weeks: WeekRange[]; index: number }) => mockPicker(props),
 }));
-jest.mock('../components/reflection-editor', () => ({ ReflectionEditor: () => null }));
+jest.mock('../components/week-page', () => ({ WeekPage: () => null }));
 const mockPicker = jest.fn((_props: { weeks: WeekRange[]; index: number }) => null);
 
 /** The week on screen after opening with `week` in the URL. */

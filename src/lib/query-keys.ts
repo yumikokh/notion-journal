@@ -11,7 +11,9 @@ export const queryKeys = {
   allBodies: ['journal', 'bodies'] as const,
   deviceHabits: ['journal', 'device-habits'] as const,
   reflection: (weekStart: string) => ['reflection', 'week', weekStart] as const,
-  reflectionDates: ['reflection', 'dates'] as const,
+  /** Not kept between launches: these two are on the device already. */
+  weekDigest: (weekStart: string) => ['digest', weekStart] as const,
+  reflectionDraft: (weekStart: string) => ['reflection-draft', weekStart] as const,
   /** Not kept between launches: the texts have a database of their own. */
   search: ['search'] as const,
   searchTexts: (home: string) => ['search', 'texts', home] as const,
