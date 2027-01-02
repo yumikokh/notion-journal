@@ -9,9 +9,11 @@ import { Tabs } from 'expo-router';
 export default function AppTabs() {
   return (
     <Tabs screenOptions={{ headerShown: false }}>
-      <Tabs.Screen name="index" options={{ title: '日記' }} />
+      <Tabs.Screen name="index" options={{ title: '今日' }} />
+      <Tabs.Screen name="calendar" options={{ title: 'カレンダー' }} />
       <Tabs.Screen name="reflect" options={{ title: 'ふりかえり' }} />
       <Tabs.Screen name="settings" options={{ title: '設定' }} />
+      <Tabs.Screen name="(search)" options={{ title: '検索' }} />
     </Tabs>
   );
 }

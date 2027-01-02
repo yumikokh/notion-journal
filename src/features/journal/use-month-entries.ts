@@ -1,26 +1,47 @@
 import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
 
-import { invokeNotionMonthGet, type MonthEntry } from '@/lib/supabase';
+import type { MonthEntry } from '@/features/notion/types';
+import { applyDayPatch } from '@/features/outbox/deliver';
+import { useOutbox } from '@/features/outbox/instance';
+import type { Operation } from '@/features/outbox/outbox';
+import { currentStore } from '@/features/storage/current-store';
+import { queryKeys } from '@/lib/query-keys';
 
-type UseMonthEntriesOptions = {
-  enabled?: boolean;
-};
+import { monthBounds } from './month-bounds';
 
-/**
- * Fetch all journal entries for a given month (YYYY-MM).
- * Returns minimal info per day (date + feeling + pageId) for the
- * calendar grid; full entry data is loaded per-day on demand.
- */
-export function useMonthEntries(yearMonth: string, options: UseMonthEntriesOptions = {}) {
-  return useQuery<MonthEntry[]>({
-    queryKey: ['journal', 'month', yearMonth],
-    queryFn: async () => {
-      const { entries } = await invokeNotionMonthGet({ yearMonth });
-      return entries;
+/** Query for one month of entries (`YYYY-MM`), shared by every reader. */
+export function monthQueryOptions(yearMonth: string) {
+  return {
+    queryKey: queryKeys.month(yearMonth),
+    queryFn: async (): Promise<MonthEntry[]> => {
+      const { start, end } = monthBounds(yearMonth);
+      return (await currentStore()).readEntries(start, end);
     },
-    // Months mount/unmount constantly while the continuous calendar scrolls;
-    // without a staleTime every remount would refire the Notion query.
+    // Months mount and unmount constantly while the calendar scrolls;
+    // without a staleTime every remount would query Notion again.
     staleTime: 5 * 60 * 1000,
-    enabled: options.enabled ?? true,
-  });
+  };
+}
+
+/** Show unsent moods, habits and diary text on days that already have an entry. */
+export function mergeMonth(entries: MonthEntry[], operations: Operation[]): MonthEntry[] {
+  const patches = operations.filter((op) => op.kind === 'day');
+  if (patches.length === 0) return entries;
+  return entries.map((entry) =>
+    patches
+      .filter((op) => op.date === entry.date)
+      .reduce((merged, op) => applyDayPatch(merged, op.patch), entry),
+  );
+}
+
+/** One month of entries for the calendar and the journal list. */
+export function useMonthEntries(yearMonth: string) {
+  const query = useQuery(monthQueryOptions(yearMonth));
+  const { operations } = useOutbox();
+  const data = useMemo(
+    () => (query.data ? mergeMonth(query.data, operations) : undefined),
+    [query.data, operations],
+  );
+  return { ...query, data };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { addDays, formatJournalTitle, toDateKey } from './date';
+import { addDays, formatDayHeading, formatFullDay, formatJournalTitle, toDateKey } from './date';
 
 describe('toDateKey', () => {
   it('formats a date as zero-padded YYYY-MM-DD', () => {
@@ -15,6 +15,13 @@ describe('toDateKey', () => {
 describe('formatJournalTitle', () => {
   it('matches the Notion daily page title format', () => {
     expect(formatJournalTitle(new Date(2026, 4, 7))).toBe('@May 7, 2026');
+  });
+});
+
+describe('day headings', () => {
+  it('has the year only where days are far apart', () => {
+    expect(formatDayHeading(new Date(2024, 10, 25))).toBe('11月25日 (月)');
+    expect(formatFullDay(new Date(2024, 10, 25))).toBe('2024年11月25日 (月)');
   });
 });
 

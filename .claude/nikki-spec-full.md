@@ -1,6 +1,8 @@
 # Nikki — Notion連携ジャーナル & AI週次分析アプリ
 （コード名: notion-journal）
 
+> 当初の構想の記録。今の仕様は `SPEC.md` と `DATA_MODEL.md` を見ること（例: AI は、ふつうは iPhone の中で動く）。
+
 ## コンセプト
 
 **「Notionジャーナルをスマホで書きやすく、AIで振り返りやすく」**
@@ -73,11 +75,11 @@
 | ビルド/配信 | EAS Build / EAS Submit（TestFlight） |
 
 ### アーキテクチャ方針
-- **Notion が source of truth**: ローカルDBは持たず、Notion を Supabase Edge Function 経由で読み書き
+- **Notion が source of truth**: ローカルDBは持たず、端末から Notion API を直接読み書き
 - **TanStack Query で体感速度を担保**: 取得結果を永続キャッシュし、過去ジャーナルの読み返しを高速化
-- **Notion API直接呼び出しはしない**: Supabase Edge Functions 経由でトークン管理・レート制限を吸収
+- **Notion トークンは本人の端末だけに置く**: サーバーは OAuth のコード交換を中継するだけで、保存しない
 - **AIリクエストもサーバー経由**: APIキーをクライアントに持たせない
-- オフライン対応は優先度低（将来必要なら TanStack Query の mutation 永続化で対応）
+- **書き込みは先に端末へ保存**: 送信は裏で再試行し、失敗しても入力は消えない
 
 詳細は `.claude/DATA_MODEL.md` を参照。
 
@@ -430,15 +432,14 @@ CREATE TABLE reminder_settings (
 
 ```
 [アプリ] → OAuth認証開始 → [Notion] → 認可コード → [Supabase Edge Function]
-→ アクセストークン取得 → [Supabase DB] に暗号化保存
-→ [アプリ] にセッション返却
+→ アクセストークン取得（保存しない） → [アプリ] に返却 → 端末の Keychain に保存
 ```
 
 ### 10.2 同期戦略
 
 | 方向 | トリガー | 方式 |
 |------|---------|------|
-| App → Notion | エントリ保存時 | TanStack Query mutation → Edge Function で即書き込み（楽観的更新） |
+| App → Notion | 書いた瞬間 | 端末の待ち行列に保存 → 裏で Notion API に送信（失敗したら再送） |
 | Notion → App | アプリ起動時 / Pull-to-refresh | 差分取得（last_edited_time基準） |
 | 競合解決 | 単一ユーザー前提のため最小限 | 基本は last-write-wins（Notionの最新を採用） |
 

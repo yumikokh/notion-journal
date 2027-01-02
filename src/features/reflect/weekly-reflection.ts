@@ -1,158 +1,122 @@
 /**
- * App-side type + mapping for a weekly reflection stored in the Notion
- * "↩️ Reflection DB" — a KPT-style retrospective DB shared by Weekly and
- * Monthly entries through its `Type` select.
+ * A weekly reflection stored in the user's Notion reflection database.
  *
- * Notion property → app field:
- *   よかったこと (rich_text)    → good      (Keep)
- *   よくなかったこと (rich_text) → problem   (Problem)
- *   トライできること (rich_text) → tryNext   (Try)
- *   次の具体目標 (rich_text)    → nextGoal  (Next focus)
- *   Date (date)                → date
- *   Type (select: "Weekly")    → fixed; this app reads/writes Weekly only
- *   Name (title)               → page title (set to the week label on create)
- *   Page body (markdown)       → bodyMarkdown
- *
- * 充電/放電ログは Daily 本文（Moment / 自由記述）の役割なので、この型には
- * 含めない。Weekly は分析的なふりかえりに専念する。
- *
- * Sync model (established for #16 v2 — read the comment on `hasSavedReflection`
- * too):
- *   - The four rich_text properties are the reflection's "conclusion" — owned
- *     by the user, editable in the app.
- *   - The page body is the AI's full analysis report — replaced wholesale on
- *     AI save, read-only in the app (edits made directly in Notion show up
- *     next time the page is fetched).
+ * Four short fields the user writes (よかったこと / よくなかったこと /
+ * トライできること / 次の具体目標), plus the page body as an optional
+ * summary. It doesn't matter who filled them in — the user here, an AI
+ * draft, or an assistant writing to Notion directly — the app reads and
+ * shows the same columns.
  */
 
-import type { NotionPage, NotionRichText } from '@/features/notion/types';
+import { readDate, readText, richTextPayload } from '@/features/notion/mapping';
+import type { ReflectionMapping } from '@/features/notion/mapping-config';
+import type { NotionPage } from '@/features/notion/types';
 
-/** Notion column name for each app field. Single source of truth. */
-export const REFLECTION_PROPERTY_NAMES = {
-  name: 'Name',
-  date: 'Date',
-  type: 'Type',
+export const REFLECTION_FIELD_KEYS = ['good', 'problem', 'tryNext', 'nextGoal'] as const;
+export type ReflectionFieldKey = (typeof REFLECTION_FIELD_KEYS)[number];
+export type ReflectionFields = Record<ReflectionFieldKey, string>;
+
+export const REFLECTION_FIELD_LABELS: Record<ReflectionFieldKey, string> = {
   good: 'よかったこと',
   problem: 'よくなかったこと',
   tryNext: 'トライできること',
   nextGoal: '次の具体目標',
-} as const;
+};
 
-/** The `Type` select value this app reads and writes. */
-export const REFLECTION_TYPE_WEEKLY = 'Weekly';
+export const EMPTY_FIELDS: ReflectionFields = { good: '', problem: '', tryNext: '', nextGoal: '' };
 
-export type WeeklyReflection = {
-  /** null when no Weekly page exists for the week yet. */
+export type WeeklyReflection = ReflectionFields & {
+  /** null when no page exists for the week yet. */
   notionPageId: string | null;
-  /** Monday of the week, YYYY-MM-DD (range start used for the query). */
+  /** Monday of the week, YYYY-MM-DD. */
   weekStart: string;
-  /** Sunday of the week, YYYY-MM-DD (range end, inclusive). */
+  /** Sunday of the week, YYYY-MM-DD (inclusive). */
   weekEnd: string;
-  /** Actual `Date` on the Notion page; null when no page exists yet. */
-  date: string | null;
-  good: string; // よかったこと
-  problem: string; // よくなかったこと
-  tryNext: string; // トライできること
-  nextGoal: string; // 次の具体目標
-  /**
-   * The Notion page body as markdown (the full saved AI analysis). This is
-   * the AI's full report; the app renders it read-only so edits made
-   * directly in Notion show up. Empty when no page exists or the page has
-   * no body yet.
-   */
+  /** Page body; the app shows it but only writes it onto an empty page. */
   bodyMarkdown: string;
 };
 
-function richTextToString(rt: NotionRichText[] | undefined): string {
-  if (!rt || rt.length === 0) return '';
-  return rt.map((r) => r.plain_text).join('');
-}
-
-function richTextPayload(text: string): { rich_text: { text: { content: string } }[] } {
-  return { rich_text: text ? [{ text: { content: text } }] : [] };
-}
-
-/** Empty reflection used when no Notion page exists for the week yet. */
 export function emptyWeeklyReflection(weekStart: string, weekEnd: string): WeeklyReflection {
-  return {
-    notionPageId: null,
-    weekStart,
-    weekEnd,
-    date: null,
-    good: '',
-    problem: '',
-    tryNext: '',
-    nextGoal: '',
-    bodyMarkdown: '',
-  };
+  return { notionPageId: null, weekStart, weekEnd, ...EMPTY_FIELDS, bodyMarkdown: '' };
 }
 
-/**
- * Convert a Notion Reflection page (its rich_text properties) to the
- * app-side weekly reflection. Returns an empty reflection if `page` is null.
- */
-export function notionPageToWeeklyReflection(
-  page: NotionPage | null,
+/** The four fields that actually have a column in the user's database. */
+export function mappedFields(reflection: ReflectionMapping): ReflectionFieldKey[] {
+  return REFLECTION_FIELD_KEYS.filter((key) => reflection.properties[key] !== null);
+}
+
+export function pageToWeeklyReflection(
+  page: NotionPage,
+  bodyMarkdown: string,
   weekStart: string,
   weekEnd: string,
-  bodyMarkdown = '',
+  reflection: ReflectionMapping,
 ): WeeklyReflection {
-  if (!page) return emptyWeeklyReflection(weekStart, weekEnd);
-
-  const props = page.properties;
-  const readText = (key: string): string => {
-    const prop = props[key];
-    return prop?.type === 'rich_text' ? richTextToString(prop.rich_text) : '';
-  };
-  const dateProp = props[REFLECTION_PROPERTY_NAMES.date];
-  const date = dateProp?.type === 'date' ? dateProp.date?.start ?? null : null;
-
+  const names = reflection.properties;
   return {
     notionPageId: page.id,
     weekStart,
     weekEnd,
-    date,
-    good: readText(REFLECTION_PROPERTY_NAMES.good),
-    problem: readText(REFLECTION_PROPERTY_NAMES.problem),
-    tryNext: readText(REFLECTION_PROPERTY_NAMES.tryNext),
-    nextGoal: readText(REFLECTION_PROPERTY_NAMES.nextGoal),
+    good: readText(page, names.good),
+    problem: readText(page, names.problem),
+    tryNext: readText(page, names.tryNext),
+    nextGoal: readText(page, names.nextGoal),
     bodyMarkdown,
   };
 }
 
-export type NotionReflectionUpdate = { properties: Record<string, unknown> };
+/** Property payload for the given fields; ones without a column are skipped. */
+export function fieldsToProperties(
+  fields: Partial<ReflectionFields>,
+  reflection: ReflectionMapping,
+): Record<string, unknown> {
+  const properties: Record<string, unknown> = {};
+  for (const key of REFLECTION_FIELD_KEYS) {
+    const name = reflection.properties[key];
+    const value = fields[key];
+    if (name && value !== undefined) properties[name] = richTextPayload(value);
+  }
+  return properties;
+}
 
-/**
- * Build the Notion property payload for the four reflection fields.
- * Name/Date/Type are owned by the Edge Function (set on create, left alone
- * on update), so they are intentionally not included here. A blank field
- * maps to an empty rich_text array, which clears the cell in Notion.
- */
-export function reflectionToNotionUpdate(r: WeeklyReflection): NotionReflectionUpdate {
-  return {
-    properties: {
-      [REFLECTION_PROPERTY_NAMES.good]: richTextPayload(r.good),
-      [REFLECTION_PROPERTY_NAMES.problem]: richTextPayload(r.problem),
-      [REFLECTION_PROPERTY_NAMES.tryNext]: richTextPayload(r.tryNext),
-      [REFLECTION_PROPERTY_NAMES.nextGoal]: richTextPayload(r.nextGoal),
-    },
-  };
+export function hasAnyField(fields: ReflectionFields): boolean {
+  return REFLECTION_FIELD_KEYS.some((key) => fields[key].trim() !== '');
 }
 
 /**
- * True when a Weekly page exists in Notion for this week AND it carries at
- * least one non-empty reflection field OR a non-empty body. Used by the
- * Reflect screen to show the saved reflection (and skip a wasted
- * re-analysis) when reopening a week. The body counts too since a page can
- * hold a full AI analysis with the four conclusion fields still blank.
+ * Whether the week has something to show. The body counts too: a page can
+ * hold a written-up reflection with the four fields still blank.
  */
 export function hasSavedReflection(r: WeeklyReflection): boolean {
-  return (
-    r.notionPageId !== null &&
-    (r.bodyMarkdown.trim() !== '' ||
-      r.good !== '' ||
-      r.problem !== '' ||
-      r.tryNext !== '' ||
-      r.nextGoal !== '')
-  );
+  return r.notionPageId !== null && (hasAnyField(r) || r.bodyMarkdown.trim() !== '');
+}
+
+/** Date of a reflection page, whatever its columns are called. */
+export function reflectionDate(page: NotionPage, reflection: ReflectionMapping): string | null {
+  return readDate(page, reflection.properties.date);
+}
+
+const SUMMARY_HEADING = /^#{1,6}\s*サマリー\s*$/;
+const ANY_HEADING = /^#{1,6}\s/;
+
+/**
+ * Split a page body into its summary and everything else. The app writes
+ * summaries under a サマリー heading; a body without any headings is taken
+ * to be a summary as a whole.
+ */
+export function splitBody(markdown: string): { summary: string; rest: string } {
+  const lines = markdown.trim().split('\n');
+  const start = lines.findIndex((line) => SUMMARY_HEADING.test(line));
+  if (start < 0) {
+    const plain = !lines.some((line) => ANY_HEADING.test(line));
+    return plain
+      ? { summary: markdown.trim(), rest: '' }
+      : { summary: '', rest: markdown.trim() };
+  }
+  const length = lines.slice(start + 1).findIndex((line) => ANY_HEADING.test(line));
+  const end = length < 0 ? lines.length : start + 1 + length;
+  return {
+    summary: lines.slice(start + 1, end).join('\n').trim(),
+    rest: [...lines.slice(0, start), ...lines.slice(end)].join('\n').trim(),
+  };
 }

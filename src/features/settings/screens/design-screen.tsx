@@ -1,11 +1,11 @@
-import { useRouter } from 'expo-router';
-import { Check, ChevronLeft } from 'lucide-react-native';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Check } from 'lucide-react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { ScreenContainer } from '@/components/screen-container';
+import { SubScreen } from '@/components/sub-screen';
 import { ThemedText } from '@/components/themed-text';
-import { BottomTabInset, Palettes, Spacing, type PaletteKey } from '@/constants/theme';
+import { Palettes, Radius, Spacing, type PaletteKey } from '@/constants/theme';
 import { usePalette } from '@/features/settings/palette-context';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 
 const PALETTE_ORDER: PaletteKey[] = ['coolGray', 'cream', 'terracotta'];
@@ -16,86 +16,54 @@ const PALETTE_ORDER: PaletteKey[] = ['coolGray', 'cream', 'terracotta'];
  */
 export function DesignScreen() {
   const theme = useTheme();
-  const router = useRouter();
   const { palette, setPalette } = usePalette();
+  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
 
   return (
-    <ScreenContainer>
-      <View style={styles.headerRow}>
-        <Pressable
-          onPress={() => (router.canGoBack() ? router.back() : router.navigate('/settings'))}
-          accessibilityRole="button"
-          accessibilityLabel="戻る"
-          hitSlop={8}
-          style={[styles.backBtn, { backgroundColor: theme.backgroundElement }]}>
-          <ChevronLeft size={20} color={theme.text} strokeWidth={2} />
-        </Pressable>
-        <ThemedText type="subtitle">デザイン</ThemedText>
-      </View>
-
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}>
+    <SubScreen>
+      <View accessibilityRole="radiogroup" style={styles.options}>
         {PALETTE_ORDER.map((key) => {
           const option = Palettes[key];
           const selected = palette === key;
-          const l = option.light;
+          const colors = option[scheme];
           return (
             <Pressable
               key={key}
               onPress={() => setPalette(key)}
-              accessibilityRole="button"
-              accessibilityState={{ selected }}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: selected }}
+              accessibilityLabel={option.label}
               style={[
                 styles.card,
                 {
-                  backgroundColor: l.background,
+                  backgroundColor: colors.background,
                   borderColor: selected ? theme.accent : theme.backgroundSelected,
-                  borderWidth: selected ? 2 : 1,
                 },
               ]}>
-              <View style={styles.cardRow}>
-                <View style={[styles.accentDot, { backgroundColor: l.accent }]} />
-                <ThemedText style={[styles.cardLabel, { color: l.text }]}>
-                  {option.label}
-                </ThemedText>
-                {selected && <Check size={18} color={l.accent} strokeWidth={2.5} />}
-              </View>
+              <View style={[styles.accentDot, { backgroundColor: colors.accent }]} />
+              <ThemedText style={[styles.cardLabel, { color: colors.text }]}>{option.label}</ThemedText>
+              {selected && <Check size={18} color={colors.accent} strokeWidth={2.5} />}
             </Pressable>
           );
         })}
-      </ScrollView>
-    </ScreenContainer>
+      </View>
+    </SubScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  options: {
     gap: Spacing.two,
-    paddingBottom: Spacing.two,
-  },
-  backBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  content: {
-    gap: Spacing.two,
-    paddingBottom: BottomTabInset + Spacing.four,
   },
   card: {
-    borderRadius: 16,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.three + 2,
-  },
-  cardRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two + 2,
+    minHeight: 60,
+    borderRadius: Radius.card,
+    borderCurve: 'continuous',
+    borderWidth: 2,
+    paddingHorizontal: Spacing.three,
   },
   cardLabel: {
     flex: 1,

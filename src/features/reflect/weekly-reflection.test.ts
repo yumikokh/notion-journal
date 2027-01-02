@@ -1,151 +1,80 @@
 import { describe, expect, it } from '@jest/globals';
 
-import type { NotionPage } from '@/features/notion/types';
+import { journalFixture, onDate } from '@/testing/journal-fixture';
 
 import {
-  REFLECTION_PROPERTY_NAMES,
   emptyWeeklyReflection,
+  fieldsToProperties,
   hasSavedReflection,
-  notionPageToWeeklyReflection,
-  reflectionToNotionUpdate,
-  type WeeklyReflection,
+  mappedFields,
+  pageToWeeklyReflection,
+  reflectionDate,
+  splitBody,
 } from './weekly-reflection';
 
-const P = REFLECTION_PROPERTY_NAMES;
-
-function richText(text: string) {
-  return {
-    type: 'rich_text' as const,
-    rich_text: text ? [{ plain_text: text }] : [],
-  };
-}
-
-const samplePage: NotionPage = {
-  id: 'page-week-1',
+const { reflection } = journalFixture();
+const richText = (text: string) => ({ type: 'rich_text' as const, rich_text: [{ plain_text: text }] });
+const page = {
+  id: 'page-1',
   properties: {
-    [P.name]: { type: 'title', title: [{ plain_text: '5/26 - 6/1' }] },
-    [P.date]: { type: 'date', date: { start: '2026-06-01' } },
-    [P.type]: { type: 'select', select: { name: 'Weekly' } },
-    [P.good]: richText('集中できた'),
-    [P.problem]: richText('夜更かしが続いた'),
-    [P.tryNext]: richText('22時就寝'),
-    [P.nextGoal]: richText('運動を週3回'),
+    Date: { type: 'date' as const, ...onDate('2026-06-14') },
+    よかったこと: richText('集中できた'),
+    次の具体目標: richText('週3回歩く'),
   },
 };
+const empty = emptyWeeklyReflection('2026-06-08', '2026-06-14');
 
-describe('notionPageToWeeklyReflection', () => {
-  it('returns an empty reflection when the page is null', () => {
-    const r = notionPageToWeeklyReflection(null, '2026-05-26', '2026-06-01');
-    expect(r).toEqual(emptyWeeklyReflection('2026-05-26', '2026-06-01'));
-    expect(r.notionPageId).toBeNull();
+it('reads the fields that are there', () => {
+  expect(pageToWeeklyReflection(page, '本文', '2026-06-08', '2026-06-14', reflection)).toEqual({
+    ...empty,
+    notionPageId: 'page-1',
+    good: '集中できた',
+    nextGoal: '週3回歩く',
+    bodyMarkdown: '本文',
+  });
+  expect(reflectionDate(page, reflection)).toBe('2026-06-14');
+});
+
+describe('a database without some of the columns', () => {
+  const partial = { ...reflection, properties: { ...reflection.properties, problem: null } };
+
+  it('offers only the fields it has', () => {
+    expect(mappedFields(partial)).toEqual(['good', 'tryNext', 'nextGoal']);
   });
 
-  it('maps the four reflection fields + date from Notion', () => {
-    const r = notionPageToWeeklyReflection(samplePage, '2026-05-26', '2026-06-01');
-    expect(r).toMatchObject({
-      notionPageId: 'page-week-1',
-      weekStart: '2026-05-26',
-      weekEnd: '2026-06-01',
-      date: '2026-06-01',
-      good: '集中できた',
-      problem: '夜更かしが続いた',
-      tryNext: '22時就寝',
-      nextGoal: '運動を週3回',
+  it('never writes to the others', () => {
+    expect(fieldsToProperties({ good: 'a', problem: 'b' }, partial)).toEqual({
+      よかったこと: { rich_text: [{ text: { content: 'a' } }] },
     });
-  });
-
-  it('reads empty strings for missing rich_text props and null date', () => {
-    const page: NotionPage = { id: 'p', properties: {} };
-    const r = notionPageToWeeklyReflection(page, '2026-05-26', '2026-06-01');
-    expect(r.good).toBe('');
-    expect(r.problem).toBe('');
-    expect(r.tryNext).toBe('');
-    expect(r.nextGoal).toBe('');
-    expect(r.date).toBeNull();
-  });
-
-  it('treats a cleared (empty array) rich_text prop as an empty string', () => {
-    const page: NotionPage = {
-      id: 'p',
-      properties: { [P.good]: richText('') },
-    };
-    expect(notionPageToWeeklyReflection(page, '2026-05-26', '2026-06-01').good).toBe('');
   });
 });
 
-describe('reflectionToNotionUpdate', () => {
-  const base: WeeklyReflection = {
-    notionPageId: 'page-week-1',
-    weekStart: '2026-05-26',
-    weekEnd: '2026-06-01',
-    date: '2026-06-01',
-    good: 'よかった',
-    problem: 'だめだった',
-    tryNext: 'ためすこと',
-    nextGoal: '次の目標',
-    bodyMarkdown: '## サマリー\n本文',
-  };
-
-  it('builds rich_text payloads keyed by the Japanese property names', () => {
-    const { properties } = reflectionToNotionUpdate(base);
-    expect(properties[P.good]).toEqual({ rich_text: [{ text: { content: 'よかった' } }] });
-    expect(properties[P.problem]).toEqual({ rich_text: [{ text: { content: 'だめだった' } }] });
-    expect(properties[P.tryNext]).toEqual({ rich_text: [{ text: { content: 'ためすこと' } }] });
-    expect(properties[P.nextGoal]).toEqual({ rich_text: [{ text: { content: '次の目標' } }] });
-  });
-
-  it('emits an empty rich_text array for a blank field (clears the cell)', () => {
-    const { properties } = reflectionToNotionUpdate({ ...base, good: '' });
-    expect(properties[P.good]).toEqual({ rich_text: [] });
-  });
-
-  it('does not write Name/Date/Type — the server owns page identity', () => {
-    const { properties } = reflectionToNotionUpdate(base);
-    expect(properties).not.toHaveProperty(P.name);
-    expect(properties).not.toHaveProperty(P.date);
-    expect(properties).not.toHaveProperty(P.type);
-  });
+it('writes a cleared field as empty, and leaves unmentioned ones out', () => {
+  expect(fieldsToProperties({ good: '' }, reflection)).toEqual({ よかったこと: { rich_text: [] } });
 });
 
 describe('hasSavedReflection', () => {
-  const base: WeeklyReflection = {
-    notionPageId: 'page-week-1',
-    weekStart: '2026-05-26',
-    weekEnd: '2026-06-01',
-    date: '2026-06-01',
-    good: '',
-    problem: '',
-    tryNext: '',
-    nextGoal: '',
-    bodyMarkdown: '',
-  };
+  const saved = { ...empty, notionPageId: 'page-1' };
 
-  it('is false when no Notion page exists', () => {
-    expect(hasSavedReflection(emptyWeeklyReflection('2026-05-26', '2026-06-01'))).toBe(false);
-  });
-
-  it('is false when a page exists but every field and the body are empty', () => {
-    expect(hasSavedReflection(base)).toBe(false);
-  });
-
-  it('is true when a page exists with at least one non-empty field', () => {
-    expect(hasSavedReflection({ ...base, tryNext: '22時就寝' })).toBe(true);
-  });
-
-  it('is true when only the page body is present', () => {
-    expect(hasSavedReflection({ ...base, bodyMarkdown: '## サマリー\n…' })).toBe(true);
+  it('needs a page with something on it', () => {
+    expect(hasSavedReflection({ ...empty, good: 'まだ送っていない' })).toBe(false);
+    expect(hasSavedReflection(saved)).toBe(false);
+    expect(hasSavedReflection({ ...saved, tryNext: '早寝' })).toBe(true);
+    expect(hasSavedReflection({ ...saved, bodyMarkdown: '本文だけ' })).toBe(true);
   });
 });
 
-describe('notionPageToWeeklyReflection (body)', () => {
-  it('passes the page body markdown through', () => {
-    const page: NotionPage = { id: 'p', properties: {} };
-    const r = notionPageToWeeklyReflection(page, '2026-05-26', '2026-06-01', '## サマリー\n本文');
-    expect(r.bodyMarkdown).toBe('## サマリー\n本文');
+describe('splitBody', () => {
+  it('takes the summary out from under its heading', () => {
+    expect(splitBody('前書き\n## サマリー\n静かな週。\n## 予定\n- 旅行')).toEqual({
+      summary: '静かな週。',
+      rest: '前書き\n## 予定\n- 旅行',
+    });
   });
 
-  it('defaults bodyMarkdown to empty when omitted', () => {
-    const page: NotionPage = { id: 'p', properties: {} };
-    expect(notionPageToWeeklyReflection(page, '2026-05-26', '2026-06-01').bodyMarkdown).toBe('');
+  it('takes plain text as a summary, and structured text as the rest', () => {
+    expect(splitBody('静かな週。\n')).toEqual({ summary: '静かな週。', rest: '' });
+    expect(splitBody('## 予定\n旅行')).toEqual({ summary: '', rest: '## 予定\n旅行' });
+    expect(splitBody('')).toEqual({ summary: '', rest: '' });
   });
 });

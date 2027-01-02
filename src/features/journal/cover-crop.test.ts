@@ -1,6 +1,11 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { computeCropRect, coverBaseScale } from './cover-crop';
+import {
+  computeCropRect,
+  coverBaseScale,
+  placeBehindBox,
+  withRoomForCalendar,
+} from './cover-crop';
 
 describe('coverBaseScale', () => {
   it('covers the frame with the smaller image dimension', () => {
@@ -69,5 +74,55 @@ describe('computeCropRect', () => {
     expect(rect.originY + rect.height).toBeLessThanOrEqual(570);
     expect(rect.originX).toBeGreaterThanOrEqual(0);
     expect(rect.originY).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('withRoomForCalendar', () => {
+  const middle = (rect: { originY: number; height: number }) => rect.originY + rect.height / 2;
+
+  it('saves a whole portrait photo when its middle is chosen', () => {
+    const band = { originX: 0, originY: 1152, width: 3024, height: 1728 };
+    expect(withRoomForCalendar(band, 4032)).toEqual({ ...band, originY: 0, height: 4032 });
+  });
+
+  it('keeps the chosen band in the middle, where Notion shows it', () => {
+    // Near the top: only as much below as there is above.
+    const band = { originX: 0, originY: 200, width: 3200, height: 1800 };
+    const saved = withRoomForCalendar(band, 4800);
+    expect(saved).toEqual({ ...band, originY: 0, height: 2200 });
+    expect(middle(saved)).toBe(middle(band));
+  });
+
+  it('gets no taller than a calendar cell', () => {
+    const band = { originX: 0, originY: 2000, width: 1600, height: 900 };
+    const saved = withRoomForCalendar(band, 5000);
+    expect(saved.height).toBe(1600 * 1.4);
+    expect(middle(saved)).toBe(middle(band));
+  });
+
+  it('leaves a band alone that has no room around it', () => {
+    const atTheTop = { originX: 100, originY: 0, width: 1600, height: 900 };
+    expect(withRoomForCalendar(atTheTop, 3000)).toEqual(atTheTop);
+    const panorama = { originX: 900, originY: 0, width: 1600, height: 900 };
+    expect(withRoomForCalendar(panorama, 900)).toEqual(panorama);
+  });
+
+  it('stays inside the photo when rounding', () => {
+    const saved = withRoomForCalendar({ originX: 0, originY: 1, width: 1013, height: 569 }, 571);
+    expect(saved.originY).toBeGreaterThanOrEqual(0);
+    expect(saved.originY + saved.height).toBeLessThanOrEqual(571);
+  });
+});
+
+describe('placeBehindBox', () => {
+  it('centers the saved part in the box and fills it', () => {
+    const place = placeBehindBox(
+      { originX: 1000, originY: 0, width: 2000, height: 2000 },
+      { width: 100, height: 140 },
+    );
+    // The height decides: 140 / 2000. The center (2000, 1000) lands on (50, 70).
+    expect(place.scale).toBeCloseTo(0.07);
+    expect(place.left).toBeCloseTo(50 - 140);
+    expect(place.top).toBeCloseTo(0);
   });
 });

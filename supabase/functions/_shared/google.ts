@@ -1,7 +1,8 @@
 // Google OAuth 2.0 + Calendar API helpers used by Edge Functions.
-// The personal-use Calendar integration stores a single refresh token
-// in `public.google_oauth` (one row) and exchanges it for short-lived
-// access tokens on demand.
+// Each user's refresh token is stored in `public.google_connections` and
+// exchanged for short-lived access tokens on demand.
+
+import { adminHeaders, readSupabaseAdminEnv } from './supabase-admin.ts';
 
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
@@ -177,7 +178,11 @@ export async function listCalendarEvents(args: {
   return events;
 }
 
-// --- Single-row token store backed by `public.google_oauth` -------------
+// --- Token store ---------------------------------------------------------
+//
+// Rows are keyed by the anonymous Supabase Auth user. There is deliberately
+// no shared fallback row: a caller without a connection of their own must
+// never be shown someone else's calendar.
 
 export type OAuthRow = {
   refresh_token: string;
@@ -185,51 +190,35 @@ export type OAuthRow = {
   connected_at: string;
 };
 
-function readSupabaseAdminEnv(): { url: string; serviceRoleKey: string } {
-  const url = Deno.env.get('SUPABASE_URL');
-  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-  if (!url || !serviceRoleKey) {
-    throw new Error('SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set');
-  }
-  return { url, serviceRoleKey };
-}
-
-function adminHeaders(extra: Record<string, string> = {}): Record<string, string> {
-  const { serviceRoleKey } = readSupabaseAdminEnv();
-  return {
-    apikey: serviceRoleKey,
-    Authorization: `Bearer ${serviceRoleKey}`,
-    'Content-Type': 'application/json',
-    ...extra,
-  };
-}
-
 export class OAuthStoreError extends Error {
   constructor(op: string, status: number, detail: string) {
-    super(`google_oauth ${op} failed (${status}): ${detail}`);
+    super(`google oauth store ${op} failed (${status}): ${detail}`);
   }
 }
 
-export async function getStoredOAuth(): Promise<OAuthRow | null> {
+function rowUrl(userId: string): string {
   const { url } = readSupabaseAdminEnv();
-  const res = await fetch(`${url}/rest/v1/google_oauth?id=eq.1&select=*`, {
-    headers: adminHeaders(),
-  });
+  return `${url}/rest/v1/google_connections?user_id=eq.${encodeURIComponent(userId)}`;
+}
+
+export async function getStoredOAuth(userId: string): Promise<OAuthRow | null> {
+  const res = await fetch(`${rowUrl(userId)}&select=*`, { headers: adminHeaders() });
   if (!res.ok) throw new OAuthStoreError('select', res.status, await res.text());
   const rows = (await res.json()) as OAuthRow[];
   return rows[0] ?? null;
 }
 
 export async function upsertStoredOAuth(input: {
+  userId: string;
   refreshToken: string;
   scope: string;
 }): Promise<void> {
   const { url } = readSupabaseAdminEnv();
-  const res = await fetch(`${url}/rest/v1/google_oauth`, {
+  const res = await fetch(`${url}/rest/v1/google_connections`, {
     method: 'POST',
     headers: adminHeaders({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
     body: JSON.stringify({
-      id: 1,
+      user_id: input.userId,
       refresh_token: input.refreshToken,
       scope: input.scope,
       connected_at: new Date().toISOString(),
@@ -238,9 +227,8 @@ export async function upsertStoredOAuth(input: {
   if (!res.ok) throw new OAuthStoreError('upsert', res.status, await res.text());
 }
 
-export async function deleteStoredOAuth(): Promise<void> {
-  const { url } = readSupabaseAdminEnv();
-  const res = await fetch(`${url}/rest/v1/google_oauth?id=eq.1`, {
+export async function deleteStoredOAuth(userId: string): Promise<void> {
+  const res = await fetch(rowUrl(userId), {
     method: 'DELETE',
     headers: adminHeaders({ Prefer: 'return=minimal' }),
   });

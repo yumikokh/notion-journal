@@ -7,7 +7,7 @@ import {
   monthsSince,
   shiftYearMonth,
 } from './journal-list';
-import type { MonthEntry } from '@/lib/supabase';
+import type { MonthEntry } from '@/features/notion/types';
 
 function makeEntry(overrides: Partial<MonthEntry>): MonthEntry {
   return {
@@ -17,6 +17,7 @@ function makeEntry(overrides: Partial<MonthEntry>): MonthEntry {
     feelingColor: overrides.feelingColor ?? null,
     icon: overrides.icon ?? null,
     habits: overrides.habits ?? {},
+    taskIds: overrides.taskIds ?? [],
     diary: overrides.diary ?? '',
     coverUrl: overrides.coverUrl ?? null,
   };

@@ -1,40 +1,51 @@
 import { useQuery } from '@tanstack/react-query';
 
+import { nextDateKey, parseDateKey } from '@/lib/date';
 import { invokeGoogleCalendarList, type CalendarEvent } from '@/lib/supabase';
 
-import { useGoogleConnection } from './use-google-connection';
+import { isGoogleConnected, useGoogleConnection } from './use-google-connection';
 
 /**
- * Build the [00:00, next 00:00) local-time range for a YYYY-MM-DD key as
+ * Build the [00:00 of `startKey`, 00:00 after `endKey`) local-time range as
  * ISO 8601 with offset, ready for Google Calendar's `timeMin` / `timeMax`.
  */
-export function buildDayRangeIso(dateKey: string): { timeMin: string; timeMax: string } {
-  const [y, m, d] = dateKey.split('-').map(Number);
-  const start = new Date(y, m - 1, d, 0, 0, 0, 0);
-  const end = new Date(y, m - 1, d + 1, 0, 0, 0, 0);
-  return { timeMin: start.toISOString(), timeMax: end.toISOString() };
+export function buildRangeIso(
+  startKey: string,
+  endKey: string,
+): { timeMin: string; timeMax: string } {
+  return {
+    timeMin: parseDateKey(startKey).toISOString(),
+    timeMax: parseDateKey(nextDateKey(endKey)).toISOString(),
+  };
+}
+
+async function fetchEvents(startKey: string, endKey: string): Promise<CalendarEvent[]> {
+  return (await invokeGoogleCalendarList(buildRangeIso(startKey, endKey))).events;
+}
+
+/** One day's events outside of React; none when no calendar is connected. */
+export async function readDayEvents(dateKey: string): Promise<CalendarEvent[]> {
+  return (await isGoogleConnected()) ? fetchEvents(dateKey, dateKey) : [];
 }
 
 /**
- * Fetch the day's calendar events. Gated on Google Calendar being
- * connected — until then no requests fire. Result is cached per date
- * key, so reopening the DayDrawer for the same day reads from cache.
+ * Calendar events from `startKey` through `endKey`. Gated on Google Calendar
+ * being connected — until then no requests fire. Cached per range, so
+ * reopening the same day or week reads from cache.
  */
-export function useDayEvents(dateKey: string | null) {
+export function useRangeEvents(startKey: string, endKey: string, enabled = true) {
   const { status } = useGoogleConnection();
   const connected = status.data?.connected === true;
-  const enabled = connected && !!dateKey;
-
-  return useQuery<CalendarEvent[]>({
-    queryKey: ['day-events', dateKey],
-    queryFn: async () => {
-      if (!dateKey) return [];
-      const range = buildDayRangeIso(dateKey);
-      const res = await invokeGoogleCalendarList(range);
-      return res.events;
-    },
-    enabled,
+  const query = useQuery<CalendarEvent[]>({
+    queryKey: ['events', startKey, endKey],
+    queryFn: () => fetchEvents(startKey, endKey),
+    enabled: enabled && connected,
     staleTime: 1000 * 60 * 5,
     retry: 1,
   });
+  return { ...query, connected };
+}
+
+export function useDayEvents(dateKey: string, enabled = true) {
+  return useRangeEvents(dateKey, dateKey, enabled);
 }

@@ -10,6 +10,7 @@ import {
   removeMode,
   renameMode,
   saveCalendarPrefs,
+  toggleHabit,
 } from './calendar-prefs';
 
 const KEY = 'notion-journal.calendar_prefs';
@@ -54,6 +55,18 @@ describe('calendar-prefs (view modes)', () => {
     expect(prefs.modes[0].showCover).toBe(false);
     expect(prefs.modes[0].label).toBe('写真');
     expect(prefs.modes[3].label).toBe('モード4');
+  });
+
+  it('adds the habits to a diary mode that was never changed, once', async () => {
+    const before = { ...DEFAULT_PREFS.modes[1], habits: [] };
+    const own = { ...before, label: '日記だけ' };
+    await AsyncStorage.setItem(KEY, JSON.stringify({ modes: [before, own], activeMode: 0 }));
+    const prefs = await loadCalendarPrefs();
+    expect(prefs.modes.map(({ habits }) => habits)).toEqual(['all', []]);
+
+    // Turned off again: that is a choice, and it stays.
+    await saveCalendarPrefs({ ...prefs, modes: [before, own] });
+    expect((await loadCalendarPrefs()).modes).toEqual([before, own]);
   });
 
   it('caps the stored mode list at MAX_MODES and clamps activeMode', async () => {
@@ -125,5 +138,19 @@ describe('mode list editing helpers', () => {
     const next = renameMode(DEFAULT_PREFS, 1, 'ダイアリー');
     expect(next.modes[1].label).toBe('ダイアリー');
     expect(next.modes[0].label).toBe('写真');
+  });
+});
+
+describe('toggleHabit', () => {
+  const all = ['Book', 'English', 'Output'];
+  it('takes one out of all of them', () => {
+    expect(toggleHabit('all', 'English', all)).toEqual(['Book', 'Output']);
+  });
+  it('adds one, and calls it all when none is missing', () => {
+    expect(toggleHabit([], 'Book', all)).toEqual(['Book']);
+    expect(toggleHabit(['Book', 'Output'], 'English', all)).toBe('all');
+  });
+  it('can hide the last one', () => {
+    expect(toggleHabit(['Book'], 'Book', all)).toEqual([]);
   });
 });

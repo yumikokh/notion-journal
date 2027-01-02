@@ -66,6 +66,16 @@ export function listWeeksSince(earliest: string, today: Date): WeekRange[] {
   return listRecentWeeks(today, Math.max(1, count));
 }
 
+/**
+ * The same weeks, or more of them when `week` (its Monday) is from before
+ * the first: a week can have a reflection without a single day written.
+ */
+export function reachBack(weeks: WeekRange[], week: string | undefined, today: Date): WeekRange[] {
+  // It comes from a URL, so it can be anything.
+  if (!week || !/^20\d\d-\d\d-\d\d$/.test(week) || week >= weeks[0].start) return weeks;
+  return listWeeksSince(week, today);
+}
+
 export type WeekMonthGroup = { year: number; month: number; weeks: WeekRange[] };
 
 /**

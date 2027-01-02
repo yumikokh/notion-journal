@@ -12,7 +12,12 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.yumikokh.notion-journal",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIBackgroundModes": ["fetch", "processing"],
+        "BGTaskSchedulerPermittedIdentifiers": [
+          "com.yumikokh.nikki.refresh",
+          "com.yumikokh.nikki.processing"
+        ]
       }
     },
     "android": {
@@ -25,6 +30,9 @@
       "predictiveBackGestureEnabled": false
     },
     "plugins": [
+      "./plugins/with-pod-deployment-target",
+      "./plugins/with-scene-delegate",
+      "./plugins/with-background-start",
       "expo-router",
       "expo-image",
       [
@@ -41,6 +49,15 @@
         "expo-notifications",
         {
           "color": "#208AEF"
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "その日に撮った写真を、カバー写真の候補に出すために使います。写真は、あなたが選んだものだけが日記に入ります。",
+          "savePhotosPermission": false,
+          "preventAutomaticLimitedAccessAlert": true,
+          "granularPermissions": ["photo"]
         }
       ]
     ],

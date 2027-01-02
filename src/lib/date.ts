@@ -39,3 +39,26 @@ export function addDays(date: Date, days: number): Date {
   next.setDate(next.getDate() + days);
   return next;
 }
+
+/** Parse a `YYYY-MM-DD` key as local midnight. */
+export function parseDateKey(key: string): Date {
+  const [year, month, day] = key.split('-').map(Number);
+  return new Date(year, month - 1, day);
+}
+
+/** The key of the day after `key`. */
+export function nextDateKey(key: string): string {
+  return toDateKey(addDays(parseDateKey(key), 1));
+}
+
+const WEEKDAY_LABELS = ['日', '月', '火', '水', '木', '金', '土'] as const;
+
+/** Day heading with the year, for days far apart: `2026年11月25日 (水)`. */
+export function formatFullDay(date: Date): string {
+  return `${date.getFullYear()}年${formatDayHeading(date)}`;
+}
+
+/** Day heading, e.g. `11月25日 (水)`. */
+export function formatDayHeading(date: Date): string {
+  return `${date.getMonth() + 1}月${date.getDate()}日 (${WEEKDAY_LABELS[date.getDay()]})`;
+}

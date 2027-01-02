@@ -2,9 +2,10 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { FeelingTrendChart } from '@/features/insights/components/feeling-trend-chart';
 import { HabitRateChart } from '@/features/insights/components/habit-rate-chart';
+import { useJournalFeatures } from '@/features/storage/use-journal-home';
 import { useTheme } from '@/hooks/use-theme';
 
 import { useWeekInsights } from '../use-week-insights';
@@ -16,13 +17,14 @@ type WeekInsightsProps = {
 };
 
 /**
- * The selected week's raw data, shown alongside the AI reflection as its
+ * The selected week's raw data, shown under the reflection as its
  * supporting evidence: a per-day feeling line and habit achievement bars.
  * Hidden while loading or when the week has no records at all — the
- * reflection CTA already covers the empty state.
+ * editor above already covers the empty state.
  */
 export function WeekInsights({ range, today }: WeekInsightsProps) {
   const { data, isLoading } = useWeekInsights(range, today);
+  const hasFeelings = useJournalFeatures().feelings;
 
   if (isLoading || data.recordedDays === 0) return null;
 
@@ -33,12 +35,16 @@ export function WeekInsights({ range, today }: WeekInsightsProps) {
       <ThemedText type="small" themeColor="textSecondary" style={styles.sectionLabel}>
         この週のきろく
       </ThemedText>
-      <Card title="気分のうごき">
-        <FeelingTrendChart points={data.trend} />
-      </Card>
-      <Card title="習慣の達成" subtitle={habitSubtitle}>
-        <HabitRateChart rates={data.habitRates} />
-      </Card>
+      {hasFeelings && (
+        <Card title="気分のうごき">
+          <FeelingTrendChart points={data.trend} />
+        </Card>
+      )}
+      {data.habitRates.length > 0 && (
+        <Card title="習慣の達成" subtitle={habitSubtitle}>
+          <HabitRateChart rates={data.habitRates} />
+        </Card>
+      )}
     </View>
   );
 }
@@ -74,7 +80,8 @@ const styles = StyleSheet.create({
     marginLeft: Spacing.one,
   },
   card: {
-    borderRadius: 16,
+    borderRadius: Radius.card,
+    borderCurve: 'continuous',
     padding: Spacing.three,
     gap: Spacing.three,
     borderWidth: 1,

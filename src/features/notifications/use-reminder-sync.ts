@@ -10,9 +10,9 @@ import { rescheduleFromCache } from './reschedule-from-cache';
  *   - whenever the app returns to the foreground (covers the case where
  *     the user crossed midnight or recorded entries on another device).
  *
- * Settings changes call `rescheduleFromCache` directly from the settings
- * screen, and save success from `useSaveAll.onSuccess` — this hook only
- * owns the lifecycle-driven syncs.
+ * Settings changes and delivered writes (outbox/instance.ts) call
+ * `rescheduleFromCache` themselves — this hook only owns the
+ * lifecycle-driven syncs.
  */
 export function useReminderSync(): void {
   const qc = useQueryClient();

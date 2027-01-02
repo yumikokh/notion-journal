@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 
+import { PillButton } from '@/components/pill-button';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { GoogleOAuthCancelledError, useGoogleConnection } from '../use-google-connection';
@@ -35,7 +36,7 @@ export function GoogleSection() {
   const handleDisconnect = () => {
     Alert.alert(
       'Google カレンダーを切断',
-      '保存された認証情報を削除します。再接続するまで週次AI分析に予定を取り込めなくなります。',
+      '保存された認証情報を削除します。つなぎ直すまで、タイムラインとふりかえりに予定が出なくなります。',
       [
         { text: 'キャンセル', style: 'cancel' },
         {
@@ -76,30 +77,24 @@ export function GoogleSection() {
           {busy ? (
             <ActivityIndicator />
           ) : connected ? (
-            <Pressable
+            <PillButton
+              size="small"
+              variant="secondary"
+              destructive
+              label="切断"
               onPress={handleDisconnect}
-              accessibilityRole="button"
-              style={[styles.button, { backgroundColor: theme.background }]}>
-              <ThemedText type="smallBold" themeColor="textSecondary">
-                切断
-              </ThemedText>
-            </Pressable>
+            />
           ) : (
-            <Pressable
-              onPress={handleConnect}
-              accessibilityRole="button"
-              style={[styles.button, { backgroundColor: theme.backgroundSelected }]}>
-              <ThemedText type="smallBold">接続</ThemedText>
-            </Pressable>
+            <PillButton size="small" label="接続" onPress={handleConnect} />
           )}
         </View>
 
         <ThemedText type="small" themeColor="textSecondary">
-          週次AI分析の入力に、その週の予定を取り込みます。読み取り専用 (calendar.readonly) でアクセスし、トークンは Supabase 側で管理します。
+          その日の予定をタイムラインに並べ、ふりかえりの材料にします。予定は読むだけです。Googleの接続情報は、このアプリのサーバーに保存します。
         </ThemedText>
 
         {actionError && (
-          <ThemedText type="small" style={{ color: '#E5484D' }}>
+          <ThemedText type="small" style={{ color: theme.danger }}>
             {actionError}
           </ThemedText>
         )}
@@ -164,7 +159,8 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   card: {
-    borderRadius: Spacing.two,
+    borderRadius: Radius.card,
+    borderCurve: 'continuous',
     padding: Spacing.three,
     gap: Spacing.three,
   },
@@ -178,11 +174,5 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontSize: 16,
     lineHeight: 24,
-  },
-  button: {
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    borderRadius: Spacing.two,
-    alignItems: 'center',
   },
 });

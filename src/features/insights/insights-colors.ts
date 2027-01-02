@@ -3,43 +3,22 @@
  *
  * Reuses the existing Notion select palette (`notionChipColor`) so the charts
  * feel native to the rest of the app rather than introducing ad-hoc brand
- * colors. Feelings get a green→red scale (happy→sad); habits each get a
- * distinct hue so the bars read at a glance.
+ * colors.
  */
 
-import { type Feeling, type HabitKey } from '@/features/journal/draft';
 import { notionChipColor } from '@/features/notion/colors';
-import type { NotionSelectColor } from '@/lib/supabase';
+import type { NotionSelectColor } from '@/features/notion/types';
 
 export type Scheme = 'light' | 'dark';
 
-/** Feeling face → Notion color, best (^^) → worst (`A´). */
-const FEELING_COLOR: Record<Feeling, NotionSelectColor> = {
-  '(^^)': 'green',
-  '(˙-˙)': 'blue',
-  '(- -)': 'yellow',
-  '(TT)': 'orange',
-  '(`A´)': 'red',
-};
-
-/** Habit → Notion color, kept stable so each habit owns a recognizable hue. */
-const HABIT_COLOR: Record<HabitKey, NotionSelectColor> = {
-  output: 'blue',
-  book: 'green',
-  design: 'purple',
-  english: 'orange',
-  exercise: 'red',
-};
+/** Hues handed to habits in display order, so each bar is easy to tell apart. */
+const HABIT_COLORS: NotionSelectColor[] = ['blue', 'green', 'purple', 'orange', 'red', 'pink'];
 
 /** Feeling scores 1..5 mapped low→high; used to tint trend points by value. */
 const SCORE_COLORS: NotionSelectColor[] = ['red', 'orange', 'yellow', 'blue', 'green'];
 
-export function feelingColor(feeling: Feeling, scheme: Scheme) {
-  return notionChipColor(FEELING_COLOR[feeling], scheme);
-}
-
-export function habitColor(key: HabitKey, scheme: Scheme) {
-  return notionChipColor(HABIT_COLOR[key], scheme);
+export function habitColor(index: number, scheme: Scheme) {
+  return notionChipColor(HABIT_COLORS[index % HABIT_COLORS.length], scheme);
 }
 
 /** Tint for a (possibly fractional) feeling score, rounded to the nearest band. */

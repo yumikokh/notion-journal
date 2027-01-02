@@ -1,6 +1,8 @@
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { useEffect } from 'react';
+
+import { toDateKey } from '@/lib/date';
 
 import type { ReminderData } from './scheduler';
 
@@ -10,9 +12,8 @@ import type { ReminderData } from './scheduler';
  * - `setNotificationHandler` makes reminders show as a banner even when
  *   the app is already in the foreground (default behavior is to swallow
  *   foreground notifications — surprising for a journaling app).
- * - On tap, we read the `dateKey` from the notification payload and push
- *   the calendar tab with `?date=…`. The calendar screen consumes that
- *   param to auto-open the Day Drawer for that date.
+ * - Tapping one opens the screen it is asking about: today's timeline, a
+ *   past day on the calendar, or the weekly reflection.
  * - We also check `getLastNotificationResponseAsync` to handle the
  *   cold-start case (app was killed when the user tapped the notification).
  */
@@ -32,13 +33,22 @@ function installForegroundHandler(): void {
   });
 }
 
-function extractDateKey(response: Notifications.NotificationResponse | null): string | null {
-  if (!response) return null;
-  const data = response.notification.request.content.data as
-    | Partial<ReminderData>
-    | undefined;
+function extractReminder(
+  response: Notifications.NotificationResponse | null,
+): Pick<ReminderData, 'reminderKind' | 'dateKey'> | null {
+  const data = response?.notification.request.content.data as Partial<ReminderData> | undefined;
   if (data?.kind !== 'reminder' || typeof data.dateKey !== 'string') return null;
-  return data.dateKey;
+  return { reminderKind: data.reminderKind ?? 'daily', dateKey: data.dateKey };
+}
+
+/** Where a tapped reminder leads. */
+export function reminderHref(
+  reminder: Pick<ReminderData, 'reminderKind' | 'dateKey'>,
+  todayKey: string,
+): Href {
+  if (reminder.reminderKind === 'weekly') return '/reflect';
+  if (reminder.dateKey === todayKey) return '/';
+  return { pathname: '/calendar', params: { date: reminder.dateKey } };
 }
 
 export function useNotificationTap(): void {
@@ -49,24 +59,18 @@ export function useNotificationTap(): void {
 
     let cancelled = false;
 
-    const openForDate = (dateKey: string) => {
-      // The calendar tab (which consumes `?date=` by opening that day's
-      // drawer) is the index tab.
-      router.navigate({ pathname: '/', params: { date: dateKey } });
+    const open = (response: Notifications.NotificationResponse | null) => {
+      const reminder = extractReminder(response);
+      if (reminder) router.navigate(reminderHref(reminder, toDateKey(new Date())));
     };
 
     // Cold start: was the app launched by tapping a reminder?
     Notifications.getLastNotificationResponseAsync().then((response) => {
-      if (cancelled) return;
-      const dateKey = extractDateKey(response);
-      if (dateKey) openForDate(dateKey);
+      if (!cancelled) open(response);
     });
 
     // Warm taps: the app was already running.
-    const sub = Notifications.addNotificationResponseReceivedListener((response) => {
-      const dateKey = extractDateKey(response);
-      if (dateKey) openForDate(dateKey);
-    });
+    const sub = Notifications.addNotificationResponseReceivedListener(open);
 
     return () => {
       cancelled = true;

@@ -1,7 +1,19 @@
 # 開発フェーズ
 
-iOS 単体・個人利用ツールとして開発。Web対応・課金（RevenueCat）・オフライン同期はスコープ外。
-配布は TestFlight（`eas submit`）。App Store 公開申請は必須ゲートにしない。
+iOS 単体。作者以外にも配る前提で作る。Web対応はスコープ外、課金は未定。
+配布は TestFlight（`eas submit`）から始める。
+
+## 配る前に残っていること
+
+- [ ] 使わなくなった `notion-*` と `ai-*` の関数を片づける（手順は `supabase/README.md`）
+- [ ] Notion の public integration を用意し、`EXPO_PUBLIC_NOTION_OAUTH_CLIENT_ID` を設定する（なければトークンの貼り付けになる）
+- [ ] Google の refresh token をサーバーに置かない形にする（iOS クライアント + PKCE、または EventKit）
+- [ ] プライバシーポリシーと App Store 用の説明
+- [ ] Expo SDK 58 以降に上げて `plugins/with-scene-delegate.js` を外す（iOS 27 での起動対応が標準で入る。SDK 56 の Hermes にあるメモリの問題も直る）
+- [ ] 端末に置いた日記を、書き出したファイルから戻せるようにする（今は iPhone のバックアップ頼み）
+- [ ] 気分のウィジェット（Phase 3。やるかは未定）
+
+> Phase 0〜5 は当初の計画の記録。今の仕様は `SPEC.md` と `DATA_MODEL.md` を見ること。
 
 ## Phase 0: セットアップ（数日）
 
@@ -17,8 +29,8 @@ iOS 単体・個人利用ツールとして開発。Web対応・課金（Revenue
 
 ## Phase 1: デイリー入力 → Notion 書き込み（1.5〜2週間）
 
-- [ ] Notion OAuth 認証フロー（Supabase Edge Function 経由）
-- [ ] DB選択 + スキーママッピングUI
+- [x] Notion OAuth 認証フロー（Supabase Edge Function 経由）
+- [x] DB選択 + スキーママッピングUI
 - [ ] Today画面: Feelingピッカー（その日の総合気分・プロパティ）
 - [ ] Today画面: Moment 投稿（本文 + 瞬間の Feeling）→ Daily 本文に callout を append
 - [ ] Today画面: Moment タイムライン表示（当日の投稿を時系列で）
@@ -74,5 +86,5 @@ iOS 単体・個人利用ツールとして開発。Web対応・課金（Revenue
 - [ ] 月次AIレポート自動生成
 - [ ] フィールド表示/非表示カスタマイズ
 - [ ] 生体認証ロック
-- [ ] オフライン記録 → 復帰時同期
+- [x] オフライン記録 → 復帰時同期（`src/features/outbox/`）
 - [ ] （将来プロダクト化する場合）課金・マーケティング → `nikki-spec-full.md` §9, §12

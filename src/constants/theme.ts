@@ -75,7 +75,7 @@ export const Palettes = {
     },
   },
   // E「クールグレー × 鉄墨」— a neutral, tool-like ground where photos and
-  // kaomoji carry the color.
+  // the moods carry the color.
   coolGray: {
     label: 'クールグレー',
     light: {
@@ -156,12 +156,27 @@ export const Spacing = {
   six: 64,
 } as const;
 
-/** Corner radii. Cards default to `lg`; small chips/thumbnails use `sm`/`md`. */
+/**
+ * Corner radii. `card` is for cards and rows that stand alone, and `field`
+ * for what sits inside one (16pt in, so the two curves run parallel).
+ * Photos and markers inside the calendar use the small ones.
+ */
 export const Radius = {
   sm: 8,
   md: 12,
   lg: 16,
   xl: 20,
+  card: 24,
+  field: 12,
+} as const;
+
+/**
+ * A see-through fill like the system's own, for whatever lies on a card, a
+ * notice or glass: a solid palette color melts into some of those grounds.
+ */
+export const SoftFill = {
+  light: 'rgba(120, 120, 128, 0.16)',
+  dark: 'rgba(120, 120, 128, 0.36)',
 } as const;
 
 // Clearance for the floating glass tab pill (52pt) + its bottom offset.

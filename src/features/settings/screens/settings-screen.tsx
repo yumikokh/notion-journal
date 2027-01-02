@@ -1,63 +1,33 @@
 import { useRouter } from 'expo-router';
-import { ChevronRight } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ScreenContainer } from '@/components/screen-container';
 import { ThemedText } from '@/components/themed-text';
-import { BottomTabInset, Palettes, Spacing } from '@/constants/theme';
+import { Palettes, Spacing } from '@/constants/theme';
 import { usePalette } from '@/features/settings/palette-context';
 import { GoogleSection } from '@/features/calendar/components/google-section';
 import { ReminderSection } from '@/features/notifications/components/reminder-section';
-import {
-  clearCustomPrompt,
-  loadCustomPrompt,
-  saveCustomPrompt,
-} from '@/features/settings/prompt-storage';
+import { NotionSection } from '@/features/notion/components/notion-section';
+import { AiSection } from '@/features/settings/components/ai-section';
+import { NavRow } from '@/features/settings/components/nav-row';
+import { DeviceSection } from '@/features/storage/components/device-section';
+import { HabitsSection } from '@/features/storage/components/habits-section';
+import { useJournalHome } from '@/features/storage/use-journal-home';
 import { useTheme } from '@/hooks/use-theme';
+import { isGoogleConfigured } from '@/lib/env';
 
 export function SettingsScreen() {
   const theme = useTheme();
   const router = useRouter();
   const { palette } = usePalette();
-  const [prompt, setPrompt] = useState('');
-  const [loaded, setLoaded] = useState<string>(''); // last persisted value
-
-  useEffect(() => {
-    loadCustomPrompt().then((p) => {
-      const text = p ?? '';
-      setPrompt(text);
-      setLoaded(text);
-    });
-  }, []);
-
-  const dirty = prompt !== loaded;
-
-  const handleSave = async () => {
-    await saveCustomPrompt(prompt);
-    setLoaded(prompt);
-    Alert.alert('保存しました', 'AI整理ボタン押下時にこのプロンプトが使われます。');
-  };
-
-  const handleReset = async () => {
-    Alert.alert('デフォルトに戻す', 'カスタムプロンプトを削除してデフォルトに戻しますか？', [
-      { text: 'キャンセル', style: 'cancel' },
-      {
-        text: '削除',
-        style: 'destructive',
-        onPress: async () => {
-          await clearCustomPrompt();
-          setPrompt('');
-          setLoaded('');
-        },
-      },
-    ]);
-  };
+  const home = useJournalHome();
+  const { bottom } = useSafeAreaInsets(); // includes the tab bar
 
   return (
     <ScreenContainer>
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: bottom + Spacing.four }]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
         automaticallyAdjustKeyboardInsets
@@ -65,81 +35,31 @@ export function SettingsScreen() {
         <ThemedText type="subtitle">設定</ThemedText>
 
         <View style={styles.section}>
-          <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionLabel}>
+          <ThemedText type="smallBold" themeColor="textSecondary">
             デザイン
           </ThemedText>
-          <Pressable
+          <NavRow
+            label="テーマ"
+            value={Palettes[palette].label}
+            marker={<View style={[styles.paletteDot, { backgroundColor: theme.accent }]} />}
             onPress={() => router.push('/design')}
-            accessibilityRole="button"
-            accessibilityLabel="デザインを選ぶ"
-            style={({ pressed }) => [
-              styles.navRow,
-              { backgroundColor: theme.backgroundElement, opacity: pressed ? 0.7 : 1 },
-            ]}>
-            <ThemedText>テーマ</ThemedText>
-            <View style={styles.navValue}>
-              <View style={[styles.paletteDot, { backgroundColor: theme.accent }]} />
-              <ThemedText type="small" themeColor="textSecondary">
-                {Palettes[palette].label}
-              </ThemedText>
-              <ChevronRight size={16} color={theme.textSecondary} strokeWidth={1.8} />
-            </View>
-          </Pressable>
+          />
         </View>
 
         <ReminderSection />
 
-        <GoogleSection />
+        {home === 'device' ? (
+          <>
+            <HabitsSection />
+            <DeviceSection />
+          </>
+        ) : (
+          <NotionSection />
+        )}
 
-        <View style={styles.section}>
-          <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionLabel}>
-            AI 整理プロンプト
-          </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            空欄なら組み込みのデフォルトを使用します。AI 出力テキストはそのまま
-            Diary フィールドに反映されます。
-          </ThemedText>
+        {isGoogleConfigured() && <GoogleSection />}
 
-          <TextInput
-            multiline
-            textAlignVertical="top"
-            value={prompt}
-            onChangeText={setPrompt}
-            placeholder="例: あなたは日記の編集者です。本文からその日のハイライトを短い日記にまとめます…"
-            placeholderTextColor={theme.textSecondary}
-            style={[
-              styles.input,
-              { color: theme.text, backgroundColor: theme.backgroundElement },
-            ]}
-          />
-
-          <View style={styles.row}>
-            <Pressable
-              onPress={handleSave}
-              disabled={!dirty}
-              accessibilityRole="button"
-              style={[
-                styles.button,
-                {
-                  backgroundColor: dirty ? theme.backgroundSelected : theme.backgroundElement,
-                  opacity: dirty ? 1 : 0.5,
-                  flex: 1,
-                },
-              ]}>
-              <ThemedText type="smallBold" themeColor={dirty ? 'text' : 'textSecondary'}>
-                保存
-              </ThemedText>
-            </Pressable>
-            <Pressable
-              onPress={handleReset}
-              accessibilityRole="button"
-              style={[styles.button, { backgroundColor: theme.backgroundElement }]}>
-              <ThemedText type="smallBold" themeColor="textSecondary">
-                デフォルトに戻す
-              </ThemedText>
-            </Pressable>
-          </View>
-        </View>
+        <AiSection />
       </ScrollView>
     </ScreenContainer>
   );
@@ -147,50 +67,16 @@ export function SettingsScreen() {
 
 const styles = StyleSheet.create({
   content: {
-    paddingVertical: Spacing.four,
-    paddingBottom: BottomTabInset + Spacing.four,
+    paddingHorizontal: Spacing.four,
+    paddingTop: Spacing.four,
     gap: Spacing.four,
   },
   section: {
     gap: Spacing.two,
   },
-  sectionLabel: {
-    textTransform: 'uppercase',
-  },
-  navRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderRadius: 14,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.three,
-  },
-  navValue: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.one,
-  },
   paletteDot: {
     width: 14,
     height: 14,
     borderRadius: 7,
-  },
-  input: {
-    minHeight: 280,
-    padding: Spacing.three,
-    borderRadius: Spacing.two,
-    fontSize: 14,
-    lineHeight: 22,
-    fontFamily: 'ui-monospace',
-  },
-  row: {
-    flexDirection: 'row',
-    gap: Spacing.two,
-  },
-  button: {
-    paddingVertical: Spacing.three,
-    paddingHorizontal: Spacing.four,
-    borderRadius: Spacing.two,
-    alignItems: 'center',
   },
 });

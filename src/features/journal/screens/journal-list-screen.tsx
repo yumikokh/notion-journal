@@ -1,4 +1,3 @@
-import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { ChevronDown, ChevronLeft, Plus } from 'lucide-react-native';
@@ -17,6 +16,7 @@ import {
 
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { GLASS_BUTTON_SIZE, GlassIconButton } from '@/components/glass-icon-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { WheelPicker } from '@/components/wheel-picker';
@@ -24,7 +24,8 @@ import { WheelSheet } from '@/components/wheel-sheet';
 import { Radius, Spacing } from '@/constants/theme';
 import { coverImageSource } from '@/features/journal/cover-image';
 import { DayDrawer } from '@/features/journal/components/day-drawer';
-import { FEELINGS, type Feeling } from '@/features/journal/draft';
+import { FeelingEmoji } from '@/features/journal/components/feeling-emoji';
+import { isFeeling } from '@/features/journal/feelings';
 import {
   buildMonthDayItems,
   buildMonthOptions,
@@ -35,14 +36,11 @@ import {
 import { useJournalRange } from '@/features/journal/use-journal-range';
 import { useMonthEntries } from '@/features/journal/use-month-entries';
 import { notionChipColor } from '@/features/notion/colors';
+import type { MonthEntry } from '@/features/notion/types';
 import { useTheme } from '@/hooks/use-theme';
-import { toDateKey } from '@/lib/date';
-import { isSupabaseEnvConfigured } from '@/lib/env';
-import type { MonthEntry, NotionSelectColor } from '@/lib/supabase';
+import { useTodayKey } from '@/hooks/use-today-key';
 
 const WEEKDAY_LABELS = ['日', '月', '火', '水', '木', '金', '土'];
-/** Liquid glass needs iOS 26+; older systems get solid-color fallbacks. */
-const glassOk = isLiquidGlassAvailable();
 /** How far back the pager/month picker reaches (matches the calendar). */
 const MAX_MONTHS_BACK = 24;
 
@@ -55,16 +53,11 @@ const MAX_MONTHS_BACK = 24;
  */
 export function JournalListScreen() {
   const theme = useTheme();
-  const envOk = isSupabaseEnvConfigured();
-
-  const currentYearMonth = useMemo(() => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  }, []);
+  const currentYearMonth = useTodayKey().slice(0, 7);
 
   // Resolve the range before mounting the pager — its page indices must not
   // shift underneath the FlatList once rendered.
-  const journalRange = useJournalRange({ enabled: envOk });
+  const journalRange = useJournalRange();
   /** Oldest → newest so page order matches the timeline. */
   const months = useMemo(() => {
     const back = journalRange.data
@@ -85,9 +78,11 @@ export function JournalListScreen() {
     );
   }
 
-  // Keyed by the range start so a late change (e.g. backfilled history)
-  // remounts the pager instead of shifting indices under it.
-  return <JournalListPager key={months[0]} months={months} />;
+  // Keyed by both ends so a late change (backfilled history, a new month
+  // starting) remounts the pager instead of shifting indices under it.
+  return (
+    <JournalListPager key={`${months[0]}/${months[months.length - 1]}`} months={months} />
+  );
 }
 
 /** The swipeable pager over a fixed, already-resolved list of months. */
@@ -95,14 +90,12 @@ function JournalListPager({ months }: { months: string[] }) {
   const theme = useTheme();
   const router = useRouter();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const envOk = isSupabaseEnvConfigured();
 
   const [pageIndex, setPageIndex] = useState(months.length - 1);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pageWidth, setPageWidth] = useState(0);
   const pagerRef = useRef<FlatList<string>>(null);
   const yearMonth = months[pageIndex];
-
 
   const goTo = useCallback(
     (index: number, animated: boolean) => {
@@ -160,19 +153,6 @@ function JournalListPager({ months }: { months: string[] }) {
     [pageWidth, months.length],
   );
 
-  // The visible month's entries back the DayDrawer's feeling → color map.
-  // The page component queries the same key, so this costs no extra fetch.
-  const entries = useMonthEntries(yearMonth, { enabled: envOk });
-  const feelingColorMap = useMemo(() => {
-    const map: Partial<Record<Feeling, NotionSelectColor | null>> = {};
-    entries.data?.forEach((entry) => {
-      if (!entry.feeling || !FEELINGS.includes(entry.feeling as Feeling)) return;
-      const key = entry.feeling as Feeling;
-      if (!(key in map)) map[key] = entry.feelingColor;
-    });
-    return map;
-  }, [entries.data]);
-
   const [drawerDate, setDrawerDate] = useState<string | null>(null);
   const openDay = useCallback((dateKey: string) => setDrawerDate(dateKey), []);
   const closeDrawer = useCallback(() => setDrawerDate(null), []);
@@ -182,12 +162,11 @@ function JournalListPager({ months }: { months: string[] }) {
       <MonthPage
         yearMonth={item}
         width={pageWidth}
-        envOk={envOk}
         scheme={scheme}
         onDayPress={openDay}
       />
     ),
-    [pageWidth, envOk, scheme, openDay],
+    [pageWidth, scheme, openDay],
   );
 
   return (
@@ -197,21 +176,13 @@ function JournalListPager({ months }: { months: string[] }) {
     <ThemedView style={styles.root}>
       <SafeAreaView style={styles.safeArea} edges={['top']}>
         <View style={styles.header}>
-        <GlassView
-          glassEffectStyle="regular"
-          isInteractive
-          style={[styles.backGlass, !glassOk && { backgroundColor: theme.backgroundElement }]}>
-          <Pressable
-            // Deep links can land here with an empty stack — fall back to the
-            // calendar tab instead of an unhandled GO_BACK.
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-            accessibilityRole="button"
-            accessibilityLabel="戻る"
-            hitSlop={8}
-            style={styles.backGlassInner}>
-            <ChevronLeft size={20} color={theme.text} strokeWidth={2} />
-          </Pressable>
-        </GlassView>
+        <GlassIconButton
+          icon={ChevronLeft}
+          label="戻る"
+          // Deep links can land here with an empty stack — fall back to the
+          // calendar tab instead of an unhandled GO_BACK.
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/calendar'))}
+        />
         {/* Single-month flips are covered by swiping the pager itself, so
             the header keeps just the picker entry — no ‹ › clutter. */}
         <View style={styles.monthNav}>
@@ -280,7 +251,7 @@ function JournalListPager({ months }: { months: string[] }) {
         </View>
       </WheelSheet>
 
-        <DayDrawer date={drawerDate} onClose={closeDrawer} feelingColors={feelingColorMap} />
+        <DayDrawer date={drawerDate} onClose={closeDrawer} />
       </SafeAreaView>
     </ThemedView>
   );
@@ -289,7 +260,6 @@ function JournalListPager({ months }: { months: string[] }) {
 type MonthPageProps = {
   yearMonth: string;
   width: number;
-  envOk: boolean;
   scheme: 'light' | 'dark';
   onDayPress: (dateKey: string) => void;
 };
@@ -299,18 +269,18 @@ type MonthPageProps = {
  * cards for days with journal content, slim tappable rows for days not
  * written yet (so past days can be filled in from here).
  */
-function MonthPage({ yearMonth, width, envOk, scheme, onDayPress }: MonthPageProps) {
+function MonthPage({ yearMonth, width, scheme, onDayPress }: MonthPageProps) {
   const theme = useTheme();
-  const entries = useMonthEntries(yearMonth, { enabled: envOk });
-  const todayKey = useMemo(() => toDateKey(new Date()), []);
+  const entries = useMonthEntries(yearMonth);
+  const todayKey = useTodayKey();
   // Keep the list empty until data arrives so the loading spinner shows
   // instead of a flash of all-unwritten rows.
   const dayItems = useMemo(
     () =>
-      !envOk || entries.isLoading
+      entries.isLoading
         ? []
         : buildMonthDayItems(yearMonth, entries.data ?? [], todayKey),
-    [envOk, entries.isLoading, yearMonth, entries.data, todayKey],
+    [entries.isLoading, yearMonth, entries.data, todayKey],
   );
 
   const renderItem = useCallback(
@@ -336,27 +306,21 @@ function MonthPage({ yearMonth, width, envOk, scheme, onDayPress }: MonthPagePro
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.listContent}
         refreshControl={
-          envOk ? (
-            <RefreshControl
-              refreshing={entries.isRefetching}
-              onRefresh={() => {
-                entries.refetch();
-              }}
-              tintColor={theme.textSecondary}
-            />
-          ) : undefined
+          <RefreshControl
+            refreshing={entries.isRefetching}
+            onRefresh={() => {
+              entries.refetch();
+            }}
+            tintColor={theme.textSecondary}
+          />
         }
         ListEmptyComponent={
-          entries.isLoading && envOk ? (
+          entries.isLoading ? (
             <ActivityIndicator
               size="small"
               color={theme.textSecondary}
               style={styles.emptySpinner}
             />
-          ) : !envOk ? (
-            <ThemedText type="small" themeColor="textSecondary" style={styles.emptyText}>
-              Notion 未接続
-            </ThemedText>
           ) : (
             <ThemedText type="small" themeColor="textSecondary" style={styles.emptyText}>
               この月の日記はまだありません。
@@ -374,6 +338,22 @@ const formatDayLabel = (dateKey: string) => {
   return `${Number(mm)}/${Number(dd)} (${WEEKDAY_LABELS[dateObj.getDay()]})`;
 };
 
+/** The day's mood; an option the user has of their own in Notion, as its tag. */
+function EntryFeeling({ entry, scheme }: { entry: MonthEntry; scheme: 'light' | 'dark' }) {
+  if (!entry.feeling) return null;
+  if (isFeeling(entry.feeling)) {
+    return <FeelingEmoji feeling={entry.feeling} size={16} lineHeight={20} />;
+  }
+  const chip = notionChipColor(entry.feelingColor, scheme);
+  return (
+    <View style={[styles.chip, { backgroundColor: chip.background }]}>
+      <ThemedText style={[styles.chipText, { color: chip.text }]} numberOfLines={1}>
+        {entry.feeling}
+      </ThemedText>
+    </View>
+  );
+}
+
 type EmptyDayRowProps = {
   item: JournalDayItem;
   scheme: 'light' | 'dark';
@@ -387,7 +367,6 @@ type EmptyDayRowProps = {
 function EmptyDayRow({ item, scheme, onPress }: EmptyDayRowProps) {
   const theme = useTheme();
   const entry = item.entry;
-  const chip = entry?.feeling ? notionChipColor(entry.feelingColor, scheme) : null;
 
   return (
     <Pressable
@@ -402,13 +381,7 @@ function EmptyDayRow({ item, scheme, onPress }: EmptyDayRowProps) {
       <ThemedText type="small" themeColor="textSecondary">
         {formatDayLabel(item.dateKey)}
       </ThemedText>
-      {chip && entry?.feeling ? (
-        <View style={[styles.chip, { backgroundColor: chip.background }]}>
-          <ThemedText style={[styles.chipText, { color: chip.text }]} numberOfLines={1}>
-            {entry.feeling}
-          </ThemedText>
-        </View>
-      ) : null}
+      {entry && <EntryFeeling entry={entry} scheme={scheme} />}
       <View style={styles.emptyDaySpacer} />
       <Plus size={14} color={theme.textSecondary} strokeWidth={1.8} />
     </Pressable>
@@ -423,7 +396,6 @@ type JournalCardProps = {
 
 function JournalCard({ entry, scheme, onPress }: JournalCardProps) {
   const theme = useTheme();
-  const chip = entry.feeling ? notionChipColor(entry.feelingColor, scheme) : null;
   const [yyyy, mm, dd] = entry.date.split('-');
   const dateObj = new Date(Number(yyyy), Number(mm) - 1, Number(dd));
   const weekday = WEEKDAY_LABELS[dateObj.getDay()];
@@ -452,13 +424,7 @@ function JournalCard({ entry, scheme, onPress }: JournalCardProps) {
           <ThemedText type="smallBold">
             {Number(mm)}/{Number(dd)} ({weekday})
           </ThemedText>
-          {chip && entry.feeling ? (
-            <View style={[styles.chip, { backgroundColor: chip.background }]}>
-              <ThemedText style={[styles.chipText, { color: chip.text }]} numberOfLines={1}>
-                {entry.feeling}
-              </ThemedText>
-            </View>
-          ) : null}
+          <EntryFeeling entry={entry} scheme={scheme} />
         </View>
         {diary.length > 0 && (
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={4}>
@@ -484,20 +450,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.four,
     gap: Spacing.two,
   },
+  /** As wide as the back button, so the month sits in the middle. */
   headerSide: {
-    width: 32,
-    alignItems: 'flex-start',
-    justifyContent: 'center',
-  },
-  backGlass: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-  },
-  backGlassInner: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: GLASS_BUTTON_SIZE,
   },
   monthNav: {
     flex: 1,
@@ -551,7 +506,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   card: {
-    borderRadius: Radius.lg,
+    borderRadius: Radius.card,
+    borderCurve: 'continuous',
     overflow: 'hidden',
   },
   cardPressed: {

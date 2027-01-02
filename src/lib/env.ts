@@ -36,3 +36,29 @@ export function getGoogleOAuthRedirectUri(): string {
   const { url } = getSupabaseEnv();
   return `${url.replace(/\/$/, '')}/functions/v1/google-oauth-redirect`;
 }
+
+export function getNotionOAuthClientId(): string {
+  const id = process.env.EXPO_PUBLIC_NOTION_OAUTH_CLIENT_ID;
+  if (!id) {
+    throw new Error(
+      'EXPO_PUBLIC_NOTION_OAUTH_CLIENT_ID not set. Add it to .env.local then restart Metro.',
+    );
+  }
+  return id;
+}
+
+/** Whether this build can sign in with Notion; otherwise only token entry is offered. */
+export function isNotionOAuthConfigured(): boolean {
+  return Boolean(process.env.EXPO_PUBLIC_NOTION_OAUTH_CLIENT_ID) && isSupabaseEnvConfigured();
+}
+
+/** Whether this build can connect Google Calendar at all. */
+export function isGoogleConfigured(): boolean {
+  return Boolean(process.env.EXPO_PUBLIC_GOOGLE_OAUTH_CLIENT_ID) && isSupabaseEnvConfigured();
+}
+
+/** Edge Function URL that bounces Notion's redirect back to the app's custom scheme. */
+export function getNotionOAuthRedirectUri(): string {
+  const { url } = getSupabaseEnv();
+  return `${url.replace(/\/$/, '')}/functions/v1/notion-oauth-redirect`;
+}

@@ -76,36 +76,25 @@ describe('buildDailyTrend', () => {
 });
 
 describe('buildHabitRates', () => {
-  it('counts checked days and divides by the elapsed-days total', () => {
-    const records = [
-      day('2026-06-01', null, { output: true, book: true }),
-      day('2026-06-02', null, { output: true }),
-    ];
-    const rates = buildHabitRates(records, 5);
-    const output = rates.find((r) => r.key === 'output')!;
-    const book = rates.find((r) => r.key === 'book')!;
-    const exercise = rates.find((r) => r.key === 'exercise')!;
-    expect(output.checked).toBe(2);
-    expect(output.rate).toBeCloseTo(0.4);
-    expect(book.checked).toBe(1);
-    expect(exercise.rate).toBe(0);
-  });
+  const habits = [
+    { key: 'output', name: 'Output' },
+    { key: '瞑想', name: '瞑想' },
+  ];
 
-  it('matches habit keys case-insensitively (Notion property names are capitalized)', () => {
-    // Notion-month-get keys habits by the raw property name, e.g. "Output".
+  it('divides checked days by the elapsed days, for the habits the user has', () => {
     const records: DayRecord[] = [
-      { date: '2026-06-01', feeling: null, habits: { Output: true, Exercise: true } },
-      { date: '2026-06-02', feeling: null, habits: { Output: true } },
+      { date: '2026-06-01', feeling: null, habits: { output: true, 瞑想: true } },
+      { date: '2026-06-02', feeling: null, habits: { output: true, removed: true } },
     ];
-    const rates = buildHabitRates(records, 2);
-    expect(rates.find((r) => r.key === 'output')!.checked).toBe(2);
-    expect(rates.find((r) => r.key === 'exercise')!.checked).toBe(1);
+    expect(buildHabitRates(records, habits, 5)).toEqual([
+      { key: 'output', label: 'Output', checked: 2, total: 5, rate: 0.4 },
+      { key: '瞑想', label: '瞑想', checked: 1, total: 5, rate: 0.2 },
+    ]);
   });
 
-  it('returns every habit and clamps rate to <= 1', () => {
-    const records = [day('2026-06-01', null, { output: true })];
-    const rates = buildHabitRates(records, 0); // 0 denominator → no division by zero
-    expect(rates).toHaveLength(5);
-    expect(rates.every((r) => r.rate >= 0 && r.rate <= 1)).toBe(true);
+  it('stays between 0 and 1', () => {
+    const records: DayRecord[] = [{ date: '2026-06-01', feeling: null, habits: { output: true } }];
+    expect(buildHabitRates(records, habits, 0)[0].rate).toBe(0);
+    expect(buildHabitRates([...records, ...records], habits, 1)[0].rate).toBe(1);
   });
 });
