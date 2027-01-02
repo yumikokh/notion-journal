@@ -1,16 +1,17 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
 import { emptySnapshot } from '@/features/notion/mapping';
 import { withDaily } from '@/features/notion/session';
 import { fetchDoneTasks, type DayTask } from '@/features/notion/tasks-api';
-import type { TodayEntrySnapshot } from '@/features/notion/types';
+import type { MonthEntry, TodayEntrySnapshot } from '@/features/notion/types';
 import { useNotionMapping } from '@/features/notion/use-notion-connection';
 import { applyDayPatch } from '@/features/outbox/deliver';
 import { useOutbox } from '@/features/outbox/instance';
 import type { DayOperation, Operation, PostOperation } from '@/features/outbox/outbox';
 import { currentStore } from '@/features/storage/current-store';
 import { useJournalHome } from '@/features/storage/use-journal-home';
+import { isFeeling } from '@/features/journal/feelings';
 import { bodyHasPost, parseBody, postsToText, type Post } from '@/features/today/post';
 import { queryKeys } from '@/lib/query-keys';
 
@@ -69,16 +70,35 @@ export function dayText({ posts, rest }: Pick<DayView, 'posts' | 'rest'>): strin
   return [postsToText(posts), rest].filter((text) => text.trim() !== '').join('\n\n');
 }
 
-/** Everything the app knows about one day, including unsent writes. */
-export function useDay(date: string) {
+/** A day as far as the calendar knows it: all but the page's text. */
+export function fromMonth({ pageId, feeling, ...entry }: MonthEntry): TodayEntrySnapshot {
+  return {
+    ...entry,
+    notionPageId: pageId,
+    feeling: isFeeling(feeling) ? feeling : null,
+    bodyMarkdown: '',
+  };
+}
+
+/**
+ * Everything the app knows about one day, including unsent writes. Until the
+ * day itself has been read, or while `enabled` is false, that is the
+ * calendar's copy; `query.data` tells the two apart.
+ */
+export function useDay(date: string, enabled = true) {
+  const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: queryKeys.day(date),
     queryFn: async () => (await currentStore()).readDay(date),
+    enabled,
   });
+  const inMonth = queryClient
+    .getQueryData<MonthEntry[]>(queryKeys.month(date.slice(0, 7)))
+    ?.find((entry) => entry.date === date);
   const { operations } = useOutbox();
   const day = useMemo(
-    () => mergeDay(date, query.data, operations),
-    [date, query.data, operations],
+    () => mergeDay(date, query.data ?? (inMonth && fromMonth(inMonth)), operations),
+    [date, query.data, inMonth, operations],
   );
   return { ...day, query };
 }

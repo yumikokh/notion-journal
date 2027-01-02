@@ -1,4 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { Image as CoverImage } from 'expo-image';
 import { SaveFormat, manipulateAsync } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
@@ -9,10 +8,9 @@ import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { GlassIconButton } from '@/components/glass-icon-button';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
-import type { MonthEntry, TodayEntrySnapshot } from '@/features/notion/types';
+import type { TodayEntrySnapshot } from '@/features/notion/types';
 import { useTheme } from '@/hooks/use-theme';
 import { useTodayKey } from '@/hooks/use-today-key';
-import { queryKeys } from '@/lib/query-keys';
 
 import type { CropRect } from '../cover-crop';
 import { coverImageSource } from '../cover-image';
@@ -99,17 +97,9 @@ type DayCoverProps = {
 export function DayCover({ entry, loaded, picker }: DayCoverProps) {
   const theme = useTheme();
   const isFuture = entry.date > useTodayKey();
-  const queryClient = useQueryClient();
   const removeCover = useRemoveCover(entry.date);
   const [changing, setChanging] = useState(false);
-  // Until the day itself has loaded, use the calendar's copy (already
-  // downloaded) so the photo is there instantly.
-  const fromCalendar = queryClient
-    .getQueryData<MonthEntry[]>(queryKeys.month(entry.date.slice(0, 7)))
-    ?.find((e) => e.date === entry.date);
-  const uri =
-    picker.uploadingUri ??
-    (entry.notionPageId ? entry.coverUrl : (fromCalendar?.coverUrl ?? null));
+  const uri = picker.uploadingUri ?? entry.coverUrl;
   const error = picker.error ?? removeCover.error;
   const { suggestions } = picker;
   const change = () => {

@@ -35,6 +35,22 @@ beforeEach(() => {
   jest.useFakeTimers();
 });
 
+it('tells while something unsent is in it', () => {
+  const onDraftChange = jest.fn();
+  const renderer = render(
+    <Composer showFeelings onSubmit={jest.fn()} onDraftChange={onDraftChange} />,
+  );
+  expect(onDraftChange).not.toHaveBeenCalled();
+  type(renderer, '投稿の本文', '散歩');
+  expect(onDraftChange).toHaveBeenLastCalledWith(true);
+  type(renderer, '投稿の本文', '');
+  expect(onDraftChange).toHaveBeenLastCalledWith(false);
+  type(renderer, '投稿の本文', '散歩');
+  // Sending may take the composer away with it.
+  act(() => renderer.unmount());
+  expect(onDraftChange).toHaveBeenLastCalledWith(false);
+});
+
 it('posts a mood with words, then starts over', () => {
   const onSubmit = jest.fn();
   const renderer = render(<Composer showFeelings onSubmit={onSubmit} />);

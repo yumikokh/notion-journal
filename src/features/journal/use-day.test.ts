@@ -1,9 +1,9 @@
 import { describe, expect, it, jest } from '@jest/globals';
 
-import { emptySnapshot } from '@/features/notion/mapping';
+import { emptyMonthEntry, emptySnapshot } from '@/features/notion/mapping';
 import type { Operation } from '@/features/outbox/outbox';
 
-import { mergeDay } from './use-day';
+import { fromMonth, mergeDay } from './use-day';
 import { collectFeelingColors } from './use-feeling-colors';
 import { mergeMonth } from './use-month-entries';
 
@@ -87,4 +87,24 @@ it('learns the colors the user gave the moods', () => {
       entry('3', { feeling: '(TT)' }),
     ]),
   ).toEqual({ '(^^)': 'green' });
+});
+
+describe('fromMonth', () => {
+  const entry = { ...emptyMonthEntry(DATE, 'page-1'), diary: '散歩', habits: { a: true } };
+
+  it('stands in for a day that has not been read yet', () => {
+    const day = mergeDay(DATE, fromMonth({ ...entry, feeling: '(^^)' }), [post('p1', '昼')]);
+    expect(day.entry).toMatchObject({
+      notionPageId: 'page-1',
+      feeling: '(^^)',
+      diary: '散歩',
+      habits: { a: true },
+    });
+    expect(day.posts.map(({ text }) => text)).toEqual(['昼']);
+    expect(day.rest).toBe('');
+  });
+
+  it('leaves out a mood that is not one of the app', () => {
+    expect(fromMonth({ ...entry, feeling: '最高' }).feeling).toBeNull();
+  });
 });

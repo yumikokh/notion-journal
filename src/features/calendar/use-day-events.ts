@@ -46,6 +46,6 @@ export function useRangeEvents(startKey: string, endKey: string, enabled = true)
   return { ...query, connected };
 }
 
-export function useDayEvents(dateKey: string) {
-  return useRangeEvents(dateKey, dateKey);
+export function useDayEvents(dateKey: string, enabled = true) {
+  return useRangeEvents(dateKey, dateKey, enabled);
 }

@@ -1,6 +1,6 @@
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { ArrowUp } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -17,6 +17,8 @@ type ComposerProps = {
   placeholder?: string;
   autoFocus?: boolean;
   onSubmit: (post: { feeling: Feeling | null; text: string }) => void;
+  /** Told when there is something here that hasn't been sent, and when not anymore. */
+  onDraftChange?: (drafting: boolean) => void;
 };
 
 /**
@@ -28,6 +30,7 @@ export function Composer({
   placeholder = 'いまの気分は？',
   autoFocus = false,
   onSubmit,
+  onDraftChange,
 }: ComposerProps) {
   const theme = useTheme();
   const softFill = useSoftFill();
@@ -35,6 +38,12 @@ export function Composer({
   const [feeling, setFeeling] = useState<Feeling | null>(null);
   const [text, setText] = useState('');
   const ready = feeling !== null || text.trim() !== '';
+
+  useEffect(() => {
+    if (!ready) return;
+    onDraftChange?.(true);
+    return () => onDraftChange?.(false);
+  }, [ready, onDraftChange]);
 
   const submit = () => {
     if (!ready) return;
