@@ -20,10 +20,19 @@ import {
   computeCropRect,
   coverBaseScale,
   placeBehindBox,
+  turnedSize,
   withRoomForCalendar,
-  type CropRect,
 } from '@/features/journal/cover-crop';
-import { CELL_HEIGHT_RATIO, COVER_SHADE } from '@/features/journal/day-cell-layout';
+import {
+  CELL_HEIGHT_RATIO,
+  SHADOW_ROOM,
+  TEXT_OVER_PHOTO,
+} from '@/features/journal/day-cell-layout';
+import type { CoverEdit } from '@/features/journal/render-cover';
+import { useCoverLook } from '@/features/journal/use-cover-look';
+import type { PhotoRef } from '@/lib/photo-look';
+
+import { CoverLookControls } from './cover-look-controls';
 
 const MAX_ZOOM = 5;
 /** What the day's page shows of a cover; Notion shows the same width of it. */
@@ -47,14 +56,15 @@ type Props = {
   /** True while the caller is rendering the cropped image. */
   busy?: boolean;
   onCancel: () => void;
-  onConfirm: (rect: CropRect) => void;
+  onConfirm: (edit: CoverEdit) => void;
 };
 
 /**
  * Cover cropper with a fixed 16:9 frame: the frame is a ScrollView viewport
  * and the photo (rendered at cover-fit for zoom 1) pans/pinches natively
  * inside it. What is around the frame stays in sight, because the calendar
- * uses some of it: see `withRoomForCalendar`.
+ * uses some of it: see `withRoomForCalendar`. The photo can be turned, and
+ * its look changed, in the same place.
  */
 export function CoverCropModal({ date, source, busy = false, onCancel, onConfirm }: Props) {
   return (
@@ -80,24 +90,22 @@ export function CoverCropModal({ date, source, busy = false, onCancel, onConfirm
   );
 }
 
-function CropContent({
-  date,
-  source,
-  busy,
-  onCancel,
-  onConfirm,
-}: Props & { source: CropSource }) {
+function CropContent({ date, source, busy, onCancel, onConfirm }: Props & { source: CropSource }) {
   const { width: windowWidth } = useWindowDimensions();
 
   const frameWidth = windowWidth - Spacing.four * 2;
   const frameHeight = Math.round(frameWidth / CROP_ASPECT);
 
+  /** Quarter turns to the left. */
+  const [turns, setTurns] = useState(0);
+  const photo = turnedSize(source, turns);
+
   // Image size in display points at zoom 1 (cover fit — no letterboxing,
   // so every scroll/zoom position is a valid full-bleed crop).
-  const baseScale = coverBaseScale(source.width, source.height, frameWidth, frameHeight);
+  const baseScale = coverBaseScale(photo.width, photo.height, frameWidth, frameHeight);
   const displaySize = useMemo(
-    () => ({ width: source.width * baseScale, height: source.height * baseScale }),
-    [source, baseScale],
+    () => ({ width: photo.width * baseScale, height: photo.height * baseScale }),
+    [photo.width, photo.height, baseScale],
   );
   // From the middle, the calendar gets the most of the photo.
   const start = useMemo(
@@ -108,22 +116,28 @@ function CropContent({
     [displaySize, frameWidth, frameHeight],
   );
 
-  const [viewport, setViewport] = useState({ zoomScale: 1, offsetX: start.x, offsetY: start.y });
+  /** Where the user has moved the photo to, since it was last turned. */
+  const [moved, setMoved] = useState<Viewport | null>(null);
+  const viewport = moved ?? { zoomScale: 1, offsetX: start.x, offsetY: start.y };
+  const turn = () => {
+    setTurns((turns + 1) % 4);
+    setMoved(null);
+  };
   const onScroll = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) =>
-    setViewport({
+    setMoved({
       zoomScale: nativeEvent.zoomScale,
       offsetX: nativeEvent.contentOffset.x,
       offsetY: nativeEvent.contentOffset.y,
     });
   const saved = withRoomForCalendar(
     computeCropRect({
-      imageWidth: source.width,
-      imageHeight: source.height,
+      imageWidth: photo.width,
+      imageHeight: photo.height,
       frameWidth,
       frameHeight,
       ...viewport,
     }),
-    source.height,
+    photo.height,
   );
   const inCell = placeBehindBox(saved, CELL);
 
@@ -133,12 +147,13 @@ function CropContent({
     Alert.alert('写真を読み込めませんでした', '通信を確かめるか、別の写真で試してください。', [
       { text: 'OK', onPress: onCancel },
     ]);
+  const look = useCoverLook(source.uri, loaded);
 
   const [confirmed, setConfirmed] = useState(false);
   const handleConfirm = () => {
     if (confirmed || busy) return;
     setConfirmed(true);
-    onConfirm(saved);
+    onConfirm({ rect: saved, turns, look: look.look });
   };
 
   const working = busy || confirmed;
@@ -147,7 +162,7 @@ function CropContent({
     <View style={styles.root}>
       <SafeAreaView style={styles.safeArea}>
         <ThemedText type="smallBold" style={styles.title}>
-          カバーにする範囲を選ぶ
+          カバーを整える
         </ThemedText>
         <ThemedText type="small" style={styles.hint}>
           ドラッグとピンチで、枠に入れるところを決めます
@@ -157,6 +172,8 @@ function CropContent({
           <View style={{ width: frameWidth, height: frameHeight }}>
             {!loaded && <ActivityIndicator color="#ffffff" style={StyleSheet.absoluteFill} />}
             <ScrollView
+              // Turned, it is another photo to find a place in.
+              key={turns}
               style={styles.scroll}
               contentContainerStyle={displaySize}
               contentOffset={start}
@@ -170,12 +187,13 @@ function CropContent({
               scrollEventThrottle={16}
               // Both axes scroll freely inside the fixed viewport.
               directionalLockEnabled={false}>
-              {/* React Native's own never finishes loading a `ph://` photo. */}
-              <Image
-                source={source.uri}
+              <TurnedPhoto
+                uri={source.uri}
+                preview={look.preview}
+                turns={turns}
+                size={displaySize}
                 onLoad={() => setLoaded(true)}
                 onError={failed}
-                style={{ width: displaySize.width, height: displaySize.height }}
               />
             </ScrollView>
             <View pointerEvents="none" style={styles.shade} />
@@ -183,10 +201,11 @@ function CropContent({
           </View>
         </View>
 
+        <CoverLookControls turns={turns} onTurn={turn} look={look} />
+
         <View style={styles.calendar}>
           <View style={styles.cell}>
-            <Image
-              source={source.uri}
+            <View
               style={[
                 displaySize,
                 styles.cellPhoto,
@@ -197,9 +216,14 @@ function CropContent({
                     { scale: inCell.scale / baseScale },
                   ],
                 },
-              ]}
-            />
-            <View style={styles.cellShade} />
+              ]}>
+              <TurnedPhoto
+                uri={source.uri}
+                preview={look.preview}
+                turns={turns}
+                size={displaySize}
+              />
+            </View>
             <ThemedText style={styles.cellDate}>{Number(date.slice(8))}</ThemedText>
           </View>
           <View style={styles.calendarText}>
@@ -223,7 +247,7 @@ function CropContent({
           />
           <PillButton
             onDark
-            label="この範囲にする"
+            label="カバーにする"
             disabled={!loaded}
             busy={working}
             onPress={handleConfirm}
@@ -231,6 +255,48 @@ function CropContent({
           />
         </View>
       </SafeAreaView>
+    </View>
+  );
+}
+
+type Viewport = { zoomScale: number; offsetX: number; offsetY: number };
+
+/** `size` is what the photo takes up once it is turned. */
+function TurnedPhoto({
+  uri,
+  preview,
+  turns,
+  size,
+  onLoad,
+  onError,
+}: {
+  uri: string;
+  /** The photo with the chosen look, once there is one. */
+  preview: PhotoRef | null;
+  turns: number;
+  size: { width: number; height: number };
+  onLoad?: () => void;
+  onError?: () => void;
+}) {
+  const unturned = turnedSize(size, turns);
+  return (
+    <View style={size}>
+      <View
+        style={[
+          unturned,
+          {
+            position: 'absolute',
+            left: (size.width - unturned.width) / 2,
+            top: (size.height - unturned.height) / 2,
+            transform: [{ rotate: `${-90 * turns}deg` }],
+          },
+        ]}>
+        {/* React Native's own never finishes loading a `ph://` photo. */}
+        <Image source={uri} onLoad={onLoad} onError={onError} style={StyleSheet.absoluteFill} />
+        {/* Not in the same view: a load of the photo that is still under way
+            there would end up on top of this. */}
+        {preview && <Image source={preview} style={StyleSheet.absoluteFill} />}
+      </View>
     </View>
   );
 }
@@ -302,18 +368,15 @@ const styles = StyleSheet.create({
     left: 0,
     transformOrigin: 'top left',
   },
-  cellShade: {
-    ...StyleSheet.absoluteFill,
-    experimental_backgroundImage: COVER_SHADE,
-  },
   cellDate: {
     position: 'absolute',
     top: 4,
     left: 7,
-    color: '#ffffff',
     fontSize: 15,
     lineHeight: 20,
     fontWeight: '700',
+    ...TEXT_OVER_PHOTO,
+    ...SHADOW_ROOM,
   },
   calendarText: {
     flex: 1,

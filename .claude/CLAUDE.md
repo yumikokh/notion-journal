@@ -17,6 +17,7 @@
 - Claude API（本人が自分の APIキーを入れて選んだときだけ、上の代わりに使う）。公式の TypeScript SDK は React Native に対応していないので `fetch` で呼ぶ（`src/features/ai/claude-client.ts`）
 - expo-notifications（リマインダー）
 - expo-media-library（その日に撮った写真を、カバーの候補に出す）
+- Core Image（カバーの明るさとフィルター）。自作の Expo モジュール `modules/photo-look` から呼ぶ。切り取りと回転は expo-image-manipulator
 - BGTaskScheduler（毎日の自動まとめ）。自作の Expo モジュール `modules/background-run` から呼ぶ。シミュレータでは動かないので実機で確かめる
 - ウィジェット: WidgetKit (Swift) ※後フェーズ。`@bacons/apple-targets` 等で App Extension として追加
 

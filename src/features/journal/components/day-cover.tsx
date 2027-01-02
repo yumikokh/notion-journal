@@ -1,5 +1,4 @@
 import { Image as CoverImage } from 'expo-image';
-import { SaveFormat, manipulateAsync } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
@@ -12,18 +11,15 @@ import type { TodayEntrySnapshot } from '@/features/notion/types';
 import { useTheme } from '@/hooks/use-theme';
 import { useTodayKey } from '@/hooks/use-today-key';
 
-import type { CropRect } from '../cover-crop';
 import { coverImageSource } from '../cover-image';
+import { renderCover, type CoverEdit } from '../render-cover';
 import { useRemoveCover, useSetCover } from '../use-cover';
 import { useDayPhotos } from '../use-day-photos';
 import { CoverCropModal, type CropSource } from './cover-crop-modal';
 import { DayPhotoStrip } from './day-photo-strip';
 import { describeError } from '@/features/notion/describe-error';
 
-/** Enough for Notion on a large screen; a tall photo at full size is too much to send. */
-const MAX_COVER_WIDTH = 2048;
-
-/** Pick, crop and upload the day's cover photo: one taken that day, or any other. */
+/** Pick, edit and upload the day's cover photo: one taken that day, or any other. */
 export function useCoverPicker(date: string) {
   const setCover = useSetCover(date);
   const [source, setSource] = useState<CropSource | null>(null);
@@ -42,19 +38,11 @@ export function useCoverPicker(date: string) {
     if (asset) setSource({ uri: asset.uri, width: asset.width, height: asset.height });
   };
 
-  const upload = async (rect: CropRect) => {
+  const upload = async (edit: CoverEdit) => {
     if (!source) return;
     setCropping(true);
     try {
-      const resize =
-        rect.width > MAX_COVER_WIDTH ? [{ resize: { width: MAX_COVER_WIDTH } }] : [];
-      const cropped = await manipulateAsync(source.uri, [{ crop: rect }, ...resize], {
-        compress: 0.8,
-        format: SaveFormat.JPEG,
-        base64: true,
-      });
-      if (!cropped.base64) throw new Error('crop produced no data');
-      setCover.mutate({ base64: cropped.base64, uri: cropped.uri });
+      setCover.mutate(await renderCover(source, edit));
     } catch {
       Alert.alert('写真を読み込めませんでした', '別の写真で試してください。');
     } finally {

@@ -8,12 +8,14 @@ import type { MonthCell } from '@/features/journal/build-month-grid';
 import type { CalendarViewMode } from '@/features/journal/calendar-prefs';
 import { coverImageSource } from '@/features/journal/cover-image';
 import {
-  COVER_SHADE,
   DATE_HEIGHT,
   DATE_WIDTH,
   DIARY_LINE_HEIGHT,
   DIARY_PADDING_TOP,
   HABIT_SLOT,
+  SHADOW_ROOM,
+  TEXT_OVER_PHOTO,
+  coverShade,
   diaryLines,
 } from '@/features/journal/day-cell-layout';
 import { FEELING_EMOJI, isFeeling } from '@/features/journal/feelings';
@@ -147,16 +149,12 @@ function DayCell({
   const habits = shownHabits(entry, mode);
   const mark = mode.showMark ? dayMark(entry, scheme) : null;
   const diary = mode.showDiary ? (entry?.diary ?? '').trim() : '';
+  const shade = coverShade(cellWidth, { icons: habits.length, diary: diary !== '' });
   const pageImage =
     mode.showMark && !mark && entry?.icon?.type === 'external' ? entry.icon.url : null;
 
-  const dateColor = cover
-    ? '#ffffff'
-    : isHoliday || dayOfWeek === 0
-      ? theme.holiday
-      : dayOfWeek === 6
-        ? theme.saturday
-        : theme.text;
+  const dateColor =
+    isHoliday || dayOfWeek === 0 ? theme.holiday : dayOfWeek === 6 ? theme.saturday : theme.text;
 
   return (
     <Pressable
@@ -177,7 +175,9 @@ function DayCell({
               transition={120}
               recyclingKey={cell.dateKey}
             />
-            <View style={styles.coverDim} />
+            {shade && (
+              <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: shade }]} />
+            )}
           </>
         )}
         {/* The habits start beside the date, and only take more height
@@ -221,7 +221,7 @@ function DayCell({
                 ellipsizeMode="tail"
                 style={[
                   styles.cellDiary,
-                  cover ? styles.cellDiaryOverCover : { color: theme.textSecondary },
+                  cover ? TEXT_OVER_PHOTO : { color: theme.textSecondary },
                 ]}>
                 {mark && (
                   <ThemedText style={[styles.inlineMark, { color: mark.color }]}>
@@ -283,14 +283,6 @@ const styles = StyleSheet.create({
     borderRadius: Radius.sm,
     overflow: 'hidden',
   },
-  coverDim: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    experimental_backgroundImage: COVER_SHADE,
-  },
   cellHeader: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -322,8 +314,8 @@ const styles = StyleSheet.create({
     lineHeight: 15,
   },
   dateNumberOverCover: {
-    textShadowColor: 'rgba(0,0,0,0.8)',
-    textShadowRadius: 2,
+    ...TEXT_OVER_PHOTO,
+    ...SHADOW_ROOM,
     fontWeight: '700',
   },
   cellDiary: {
@@ -331,11 +323,6 @@ const styles = StyleSheet.create({
     lineHeight: DIARY_LINE_HEIGHT,
     paddingTop: DIARY_PADDING_TOP,
     paddingHorizontal: 3,
-  },
-  cellDiaryOverCover: {
-    color: '#ffffff',
-    textShadowColor: 'rgba(0,0,0,0.9)',
-    textShadowRadius: 2,
   },
   inlineMark: {
     fontSize: 10,
