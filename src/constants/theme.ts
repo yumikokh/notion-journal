@@ -75,7 +75,7 @@ export const Palettes = {
     },
   },
   // E「クールグレー × 鉄墨」— a neutral, tool-like ground where photos and
-  // kaomoji carry the color.
+  // the moods carry the color.
   coolGray: {
     label: 'クールグレー',
     light: {

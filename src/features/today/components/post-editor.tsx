@@ -9,6 +9,7 @@ import { SheetKeyboardView } from '@/components/sheet-keyboard-view';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Radius, Spacing } from '@/constants/theme';
+import { FEELING_EMOJI } from '@/features/journal/feelings';
 import type { DayPost } from '@/features/journal/use-day';
 import { describeError } from '@/features/notion/describe-error';
 import { reloadStoredDay } from '@/features/outbox/deliver';
@@ -61,7 +62,7 @@ export function PostEditor({ date, post, onClose }: Props) {
           <View style={styles.content}>
             <View style={styles.header}>
               <ThemedText type="smallBold" style={styles.flex}>
-                {[post.time, post.feeling].filter(Boolean).join('  ')}
+                {[post.time, post.feeling && FEELING_EMOJI[post.feeling]].filter(Boolean).join('  ')}
               </ThemedText>
               <GlassIconButton icon={X} label="閉じる" onPress={onClose} />
             </View>

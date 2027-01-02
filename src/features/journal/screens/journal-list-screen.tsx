@@ -24,6 +24,8 @@ import { WheelSheet } from '@/components/wheel-sheet';
 import { Radius, Spacing } from '@/constants/theme';
 import { coverImageSource } from '@/features/journal/cover-image';
 import { DayDrawer } from '@/features/journal/components/day-drawer';
+import { FeelingEmoji } from '@/features/journal/components/feeling-emoji';
+import { isFeeling } from '@/features/journal/feelings';
 import {
   buildMonthDayItems,
   buildMonthOptions,
@@ -336,6 +338,22 @@ const formatDayLabel = (dateKey: string) => {
   return `${Number(mm)}/${Number(dd)} (${WEEKDAY_LABELS[dateObj.getDay()]})`;
 };
 
+/** The day's mood; an option the user has of their own in Notion, as its tag. */
+function EntryFeeling({ entry, scheme }: { entry: MonthEntry; scheme: 'light' | 'dark' }) {
+  if (!entry.feeling) return null;
+  if (isFeeling(entry.feeling)) {
+    return <FeelingEmoji feeling={entry.feeling} size={16} lineHeight={20} />;
+  }
+  const chip = notionChipColor(entry.feelingColor, scheme);
+  return (
+    <View style={[styles.chip, { backgroundColor: chip.background }]}>
+      <ThemedText style={[styles.chipText, { color: chip.text }]} numberOfLines={1}>
+        {entry.feeling}
+      </ThemedText>
+    </View>
+  );
+}
+
 type EmptyDayRowProps = {
   item: JournalDayItem;
   scheme: 'light' | 'dark';
@@ -349,7 +367,6 @@ type EmptyDayRowProps = {
 function EmptyDayRow({ item, scheme, onPress }: EmptyDayRowProps) {
   const theme = useTheme();
   const entry = item.entry;
-  const chip = entry?.feeling ? notionChipColor(entry.feelingColor, scheme) : null;
 
   return (
     <Pressable
@@ -364,13 +381,7 @@ function EmptyDayRow({ item, scheme, onPress }: EmptyDayRowProps) {
       <ThemedText type="small" themeColor="textSecondary">
         {formatDayLabel(item.dateKey)}
       </ThemedText>
-      {chip && entry?.feeling ? (
-        <View style={[styles.chip, { backgroundColor: chip.background }]}>
-          <ThemedText style={[styles.chipText, { color: chip.text }]} numberOfLines={1}>
-            {entry.feeling}
-          </ThemedText>
-        </View>
-      ) : null}
+      {entry && <EntryFeeling entry={entry} scheme={scheme} />}
       <View style={styles.emptyDaySpacer} />
       <Plus size={14} color={theme.textSecondary} strokeWidth={1.8} />
     </Pressable>
@@ -385,7 +396,6 @@ type JournalCardProps = {
 
 function JournalCard({ entry, scheme, onPress }: JournalCardProps) {
   const theme = useTheme();
-  const chip = entry.feeling ? notionChipColor(entry.feelingColor, scheme) : null;
   const [yyyy, mm, dd] = entry.date.split('-');
   const dateObj = new Date(Number(yyyy), Number(mm) - 1, Number(dd));
   const weekday = WEEKDAY_LABELS[dateObj.getDay()];
@@ -414,13 +424,7 @@ function JournalCard({ entry, scheme, onPress }: JournalCardProps) {
           <ThemedText type="smallBold">
             {Number(mm)}/{Number(dd)} ({weekday})
           </ThemedText>
-          {chip && entry.feeling ? (
-            <View style={[styles.chip, { backgroundColor: chip.background }]}>
-              <ThemedText style={[styles.chipText, { color: chip.text }]} numberOfLines={1}>
-                {entry.feeling}
-              </ThemedText>
-            </View>
-          ) : null}
+          <EntryFeeling entry={entry} scheme={scheme} />
         </View>
         {diary.length > 0 && (
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={4}>

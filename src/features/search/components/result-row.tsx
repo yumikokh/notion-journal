@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
-import { FeelingChip } from '@/features/journal/components/feeling-chip';
+import { FeelingEmoji } from '@/features/journal/components/feeling-emoji';
 import { formatWeekLabel, getWeekRange } from '@/features/reflect/week-range';
 import { useSoftFill, useTheme } from '@/hooks/use-theme';
 import { formatFullDay, parseDateKey } from '@/lib/date';
@@ -38,7 +38,7 @@ export function ResultRow({ result, terms, onPress }: ResultRowProps) {
       ]}>
       <View style={styles.heading}>
         <ThemedText type="smallBold">{heading(result)}</ThemedText>
-        {result.feeling && <FeelingChip feeling={result.feeling} />}
+        {result.feeling && <FeelingEmoji feeling={result.feeling} size={16} lineHeight={20} />}
       </View>
       <ThemedText style={styles.excerpt} numberOfLines={4}>
         {parts.map((part, index) =>

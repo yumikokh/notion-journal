@@ -57,6 +57,18 @@ describe('calendar-prefs (view modes)', () => {
     expect(prefs.modes[3].label).toBe('モード4');
   });
 
+  it('adds the habits to a diary mode that was never changed, once', async () => {
+    const before = { ...DEFAULT_PREFS.modes[1], habits: [] };
+    const own = { ...before, label: '日記だけ' };
+    await AsyncStorage.setItem(KEY, JSON.stringify({ modes: [before, own], activeMode: 0 }));
+    const prefs = await loadCalendarPrefs();
+    expect(prefs.modes.map(({ habits }) => habits)).toEqual(['all', []]);
+
+    // Turned off again: that is a choice, and it stays.
+    await saveCalendarPrefs({ ...prefs, modes: [before, own] });
+    expect((await loadCalendarPrefs()).modes).toEqual([before, own]);
+  });
+
   it('caps the stored mode list at MAX_MODES and clamps activeMode', async () => {
     await AsyncStorage.setItem(
       KEY,

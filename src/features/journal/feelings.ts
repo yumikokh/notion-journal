@@ -1,7 +1,8 @@
 /**
- * The five moods Nikki records, best → worst. Each is both the label shown
- * in the app and the option name written to the user's Notion select column
- * (Notion creates a missing option on first write).
+ * The five moods Nikki records, best → worst, as they are written down: the
+ * option name in the user's Notion select column (Notion creates a missing
+ * option on first write) and the mark in front of a post. Days that are
+ * already recorded depend on these; the app itself shows `FEELING_EMOJI`.
  */
 
 import type { NotionSelectColor } from '@/features/notion/types';
@@ -22,7 +23,16 @@ export const FEELING_NOTION_COLORS: Record<Feeling, NotionSelectColor> = {
   '(`A´)': 'brown',
 };
 
-/** Spoken labels — VoiceOver can't make sense of kaomoji. */
+/** What the app shows. Picked to stay apart at the size of a calendar cell. */
+export const FEELING_EMOJI: Record<Feeling, string> = {
+  '(^^)': '😊',
+  '(˙-˙)': '😐',
+  '(- -)': '😮‍💨',
+  '(TT)': '😢',
+  '(`A´)': '😡',
+};
+
+/** Spoken labels, and what the moods are called in words. */
 export const FEELING_LABELS: Record<Feeling, string> = {
   '(^^)': 'うれしい',
   '(˙-˙)': 'ふつう',

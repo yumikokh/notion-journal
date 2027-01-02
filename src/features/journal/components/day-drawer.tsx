@@ -38,7 +38,7 @@ import { formatDayHeading, parseDateKey } from '@/lib/date';
 
 import { DayCover, useCoverPicker } from './day-cover';
 import { DiaryCard } from './diary-card';
-import { FeelingChip } from './feeling-chip';
+import { FeelingEmoji } from './feeling-emoji';
 import { HabitChecks } from './habit-checks';
 
 type DayDrawerProps = {
@@ -116,8 +116,9 @@ export function DayDrawerContent({ date, onClose }: { date: string; onClose: () 
               </ThemedText>
             </View>
             {isFeeling(entry.feeling) && (
-              <View>
-                <FeelingChip feeling={entry.feeling} />
+              // Beside the date, not the year above it.
+              <View style={styles.titleFeeling}>
+                <FeelingEmoji feeling={entry.feeling} size={22} lineHeight={32} />
               </View>
             )}
             {query.isFetching && (
@@ -263,6 +264,9 @@ const styles = StyleSheet.create({
   titleIcon: {
     fontSize: 20,
     lineHeight: 32,
+  },
+  titleFeeling: {
+    alignSelf: 'flex-end',
   },
   titleTexts: {
     flexShrink: 1,

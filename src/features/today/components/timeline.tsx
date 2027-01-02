@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { FeelingChip } from '@/features/journal/components/feeling-chip';
+import { FeelingEmoji } from '@/features/journal/components/feeling-emoji';
 import type { DayPost } from '@/features/journal/use-day';
 import { outbox } from '@/features/outbox/instance';
 import type { PostOperation } from '@/features/outbox/outbox';
@@ -70,9 +70,12 @@ function PostRow({ post, onEdit }: { post: DayPost; onEdit: () => void }) {
         </ThemedText>
       </View>
       <View style={styles.postBody}>
-        {post.feeling && <FeelingChip feeling={post.feeling} />}
+        {post.feeling && <FeelingEmoji feeling={post.feeling} lineHeight={24} />}
         {post.text !== '' && (
-          <ThemedText selectable={!unsent && !editable} themeColor={unsent ? 'textSecondary' : 'text'}>
+          <ThemedText
+            selectable={!unsent && !editable}
+            themeColor={unsent ? 'textSecondary' : 'text'}
+            style={styles.postText}>
             {post.text}
           </ThemedText>
         )}
@@ -107,7 +110,11 @@ const styles = StyleSheet.create({
   },
   postBody: {
     flex: 1,
-    gap: 4,
+    flexDirection: 'row',
+    gap: 6,
+  },
+  postText: {
+    flex: 1,
   },
   time: {
     width: 44,

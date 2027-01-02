@@ -10,13 +10,15 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
  * Each mode controls:
  *   - showCover: Notion page cover as the cell background
  *   - showDiary: small diary-text snippet inside the cell
- *   - showMark:  the feeling / page-icon mark
- *   - habits:    habit-icon overlay — 'all' shows every checked habit,
- *                a list shows only those names, [] shows none. When any
- *                habit icons are shown they take the mark's spot.
+ *   - showMark:  the feeling (or the page's icon when there is none), in
+ *                front of the diary text, or by itself without one
+ *   - habits:    habit icons beside the date — 'all' shows every checked
+ *                habit, a list shows only those names, [] shows none
  */
 
 const KEY = 'notion-journal.calendar_prefs';
+/** Saved along with the modes; see `withHabitsInDefault`. */
+const VERSION = 2;
 
 export const MAX_MODES = 5;
 
@@ -47,7 +49,7 @@ export const NEW_MODE_TEMPLATE: CalendarViewMode = {
 export const DEFAULT_PREFS: CalendarPrefs = {
   modes: [
     { label: '写真', showCover: true, showDiary: false, showMark: false, habits: [] },
-    { label: 'きろく', showCover: false, showDiary: true, showMark: true, habits: [] },
+    { label: 'きろく', showCover: false, showDiary: true, showMark: true, habits: 'all' },
     { label: '習慣', showCover: false, showDiary: false, showMark: false, habits: 'all' },
   ],
   activeMode: 0,
@@ -127,15 +129,30 @@ function parseMode(value: unknown, index: number): CalendarViewMode {
   };
 }
 
+/**
+ * The second mode left out the habits while they took height from the diary.
+ * Whoever never changed it gets today's version of it, once.
+ */
+function withHabitsInDefault(mode: CalendarViewMode): CalendarViewMode {
+  const untouched =
+    mode.label === 'きろく' &&
+    !mode.showCover &&
+    mode.showDiary &&
+    mode.showMark &&
+    mode.habits.length === 0;
+  return untouched ? { ...mode, habits: 'all' } : mode;
+}
+
 function parse(raw: string | null): CalendarPrefs {
   if (!raw) return DEFAULT_PREFS;
   try {
-    const obj = JSON.parse(raw) as { modes?: unknown; activeMode?: unknown };
+    const obj = JSON.parse(raw) as { modes?: unknown; activeMode?: unknown; version?: unknown };
     // Data from the pre-modes schema (flat showCover/showDiary/habitOverlay)
     // simply falls back to the defaults — no migration for a personal app.
     const rawModes: unknown = obj.modes;
     if (!Array.isArray(rawModes) || rawModes.length === 0) return DEFAULT_PREFS;
-    const modes = rawModes.slice(0, MAX_MODES).map((m, i) => parseMode(m, i));
+    const saved = rawModes.slice(0, MAX_MODES).map((m, i) => parseMode(m, i));
+    const modes = obj.version === VERSION ? saved : saved.map(withHabitsInDefault);
     const activeRaw = typeof obj.activeMode === 'number' ? obj.activeMode : 0;
     const activeMode = Math.max(0, Math.min(modes.length - 1, Math.trunc(activeRaw)));
     return { modes, activeMode };
@@ -153,5 +170,5 @@ export async function loadCalendarPrefs(): Promise<CalendarPrefs> {
 }
 
 export async function saveCalendarPrefs(prefs: CalendarPrefs): Promise<void> {
-  await AsyncStorage.setItem(KEY, JSON.stringify(prefs));
+  await AsyncStorage.setItem(KEY, JSON.stringify({ ...prefs, version: VERSION }));
 }

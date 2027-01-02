@@ -11,7 +11,7 @@ import Svg, {
 } from 'react-native-svg';
 
 import { ThemedText } from '@/components/themed-text';
-import { FEELINGS } from '@/features/journal/feelings';
+import { FEELINGS, FEELING_EMOJI } from '@/features/journal/feelings';
 import { useTheme } from '@/hooks/use-theme';
 
 import { accentColor, scoreColor } from '../insights-colors';
@@ -69,8 +69,8 @@ export function FeelingTrendChart({ points }: FeelingTrendChartProps) {
     seg.map((pt) => `L${x(pt.i).toFixed(1)},${y(pt.score).toFixed(1)}`).join(' ') +
     ` L${x(seg[seg.length - 1].i).toFixed(1)},${baseY.toFixed(1)} Z`;
 
-  const bestFace = FEELINGS[0];
-  const worstFace = FEELINGS[FEELINGS.length - 1];
+  const bestFace = FEELING_EMOJI[FEELINGS[0]];
+  const worstFace = FEELING_EMOJI[FEELINGS[FEELINGS.length - 1]];
 
   return (
     <View
@@ -100,10 +100,10 @@ export function FeelingTrendChart({ points }: FeelingTrendChartProps) {
           ))}
 
           {/* y-axis feeling faces */}
-          <SvgText x={4} y={y(FEELING_MAX) + 4} fontSize={13} fill={theme.textSecondary}>
+          <SvgText x={6} y={y(FEELING_MAX) + 6} fontSize={17}>
             {bestFace}
           </SvgText>
-          <SvgText x={4} y={y(FEELING_MIN) + 4} fontSize={13} fill={theme.textSecondary}>
+          <SvgText x={6} y={y(FEELING_MIN) + 6} fontSize={17}>
             {worstFace}
           </SvgText>
 

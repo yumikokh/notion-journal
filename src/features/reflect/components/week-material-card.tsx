@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Radius } from '@/constants/theme';
-import { FeelingChip } from '@/features/journal/components/feeling-chip';
+import { FeelingEmoji } from '@/features/journal/components/feeling-emoji';
 import { useTheme } from '@/hooks/use-theme';
 
 import type { WeekSummary } from '../week-material';
@@ -46,7 +46,7 @@ export function WeekMaterialCard({ title, summary, doneTasks, eventCount }: Prop
         <View style={styles.feelings}>
           {summary.feelings.map(({ feeling, count }) => (
             <View key={feeling} style={styles.feeling}>
-              <FeelingChip feeling={feeling} />
+              <FeelingEmoji feeling={feeling} />
               <ThemedText style={styles.count} themeColor="textSecondary">
                 ×{count}
               </ThemedText>
@@ -90,7 +90,7 @@ const styles = StyleSheet.create({
   feelings: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
+    gap: 12,
   },
   feeling: {
     flexDirection: 'row',

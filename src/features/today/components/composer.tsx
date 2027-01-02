@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { FEELINGS, FEELING_LABELS, type Feeling } from '@/features/journal/feelings';
+import { FEELINGS, FEELING_EMOJI, FEELING_LABELS, type Feeling } from '@/features/journal/feelings';
 import { useFeelingColors } from '@/features/journal/use-feeling-colors';
 import { useSoftFill, useTheme } from '@/hooks/use-theme';
 
@@ -62,20 +62,11 @@ export function Composer({
                 hitSlop={{ top: 6, bottom: 3 }}
                 style={[
                   styles.feeling,
-                  // The ring, because a gray mood alone looks switched off.
                   selected
                     ? { backgroundColor: chip.background, borderColor: chip.text }
                     : { backgroundColor: softFill },
                 ]}>
-                <ThemedText
-                  numberOfLines={1}
-                  style={[
-                    styles.feelingText,
-                    { color: selected ? chip.text : theme.text },
-                    selected && styles.feelingTextSelected,
-                  ]}>
-                  {option}
-                </ThemedText>
+                <ThemedText style={styles.feelingEmoji}>{FEELING_EMOJI[option]}</ThemedText>
               </Pressable>
             );
           })}
@@ -134,18 +125,14 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    height: 34,
-    borderRadius: 17,
+    height: 38,
+    borderRadius: 19,
     borderWidth: 1.5,
     borderColor: 'transparent',
   },
-  feelingText: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '400',
-  },
-  feelingTextSelected: {
-    fontWeight: '600',
+  feelingEmoji: {
+    fontSize: 21,
+    lineHeight: 27,
   },
   inputRow: {
     flexDirection: 'row',
