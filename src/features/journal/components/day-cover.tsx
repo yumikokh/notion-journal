@@ -11,23 +11,26 @@ import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import type { MonthEntry, TodayEntrySnapshot } from '@/features/notion/types';
 import { useTheme } from '@/hooks/use-theme';
+import { useTodayKey } from '@/hooks/use-today-key';
 import { queryKeys } from '@/lib/query-keys';
 
 import type { CropRect } from '../cover-crop';
 import { coverImageSource } from '../cover-image';
 import { useRemoveCover, useSetCover } from '../use-cover';
+import { useDayPhotos } from '../use-day-photos';
 import { CoverCropModal, type CropSource } from './cover-crop-modal';
+import { DayPhotoStrip } from './day-photo-strip';
 import { describeError } from '@/features/notion/describe-error';
 
-/** Pick, crop and upload the day's cover photo. */
+/** Pick, crop and upload the day's cover photo: one taken that day, or any other. */
 export function useCoverPicker(date: string) {
   const setCover = useSetCover(date);
   const [source, setSource] = useState<CropSource | null>(null);
   const [cropping, setCropping] = useState(false);
+  const suggestions = useDayPhotos(date);
 
-  const pick = async () => {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) return;
+  // The system's picker shows every photo without the app having access to them.
+  const browse = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: 'images',
       // The 16:9 crop happens in our own CoverCropModal — the OS editor
@@ -58,7 +61,9 @@ export function useCoverPicker(date: string) {
   };
 
   return {
-    pick: () => void pick(),
+    browse: () => void browse(),
+    choose: setSource,
+    suggestions,
     uploading: setCover.isPending,
     /** The photo being uploaded, to show in place right away. */
     uploadingUri: setCover.isPending ? setCover.variables.uri : null,
@@ -76,14 +81,21 @@ export function useCoverPicker(date: string) {
 
 type DayCoverProps = {
   entry: TodayEntrySnapshot;
+  /** False until it is known whether the day has a photo. */
+  loaded: boolean;
   picker: ReturnType<typeof useCoverPicker>;
 };
 
-/** The day's photo; tap to change it. Nothing when there is none. */
-export function DayCover({ entry, picker }: DayCoverProps) {
+/**
+ * The day's photo, or the ones taken that day to pick it from. Tapping the
+ * photo brings those back to change it.
+ */
+export function DayCover({ entry, loaded, picker }: DayCoverProps) {
   const theme = useTheme();
+  const isFuture = entry.date > useTodayKey();
   const queryClient = useQueryClient();
   const removeCover = useRemoveCover(entry.date);
+  const [changing, setChanging] = useState(false);
   // Until the day itself has loaded, use the calendar's copy (already
   // downloaded) so the photo is there instantly.
   const fromCalendar = queryClient
@@ -93,6 +105,11 @@ export function DayCover({ entry, picker }: DayCoverProps) {
     picker.uploadingUri ??
     (entry.notionPageId ? entry.coverUrl : (fromCalendar?.coverUrl ?? null));
   const error = picker.error ?? removeCover.error;
+  const { suggestions } = picker;
+  const change = () => {
+    if (suggestions.photos.length === 0) return picker.browse();
+    setChanging(!changing);
+  };
 
   const confirmRemove = () => {
     const pageId = entry.notionPageId;
@@ -113,7 +130,7 @@ export function DayCover({ entry, picker }: DayCoverProps) {
       {uri && (
         <View>
           <Pressable
-            onPress={picker.pick}
+            onPress={change}
             disabled={picker.uploading}
             accessibilityRole="button"
             accessibilityLabel="カバー写真を変更">
@@ -133,6 +150,19 @@ export function DayCover({ entry, picker }: DayCoverProps) {
             style={styles.remove}
           />
         </View>
+      )}
+      {(uri === null ? loaded && !isFuture : changing) && !picker.uploading && (
+        <DayPhotoStrip
+          {...suggestions}
+          onPick={(photo) => {
+            setChanging(false);
+            picker.choose(photo);
+          }}
+          onBrowse={() => {
+            setChanging(false);
+            picker.browse();
+          }}
+        />
       )}
     </>
   );

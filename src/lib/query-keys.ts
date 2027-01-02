@@ -17,6 +17,8 @@ export const queryKeys = {
   searchTexts: (home: string) => ['search', 'texts', home] as const,
   searchRefresh: (home: string) => ['search', 'refresh', home] as const,
   searchFound: (home: string, words: string[]) => ['search', 'found', home, words] as const,
+  /** Not kept between launches: the photos themselves stay in the library. */
+  dayPhotos: (date: string) => ['photos', 'day', date] as const,
   dataSources: ['notion', 'data-sources'] as const,
   sharedPages: ['notion', 'shared-pages'] as const,
 };

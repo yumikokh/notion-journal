@@ -16,6 +16,7 @@
 - Apple Foundation Models（iPhone 内の AI。1日のまとめと週のふりかえりの下書き。どちらも任意）。自作の Expo モジュール `modules/on-device-ai` から呼ぶ
 - Claude API（本人が自分の APIキーを入れて選んだときだけ、上の代わりに使う）。公式の TypeScript SDK は React Native に対応していないので `fetch` で呼ぶ（`src/features/ai/claude-client.ts`）
 - expo-notifications（リマインダー）
+- expo-media-library（その日に撮った写真を、カバーの候補に出す）
 - BGTaskScheduler（毎日の自動まとめ）。自作の Expo モジュール `modules/background-run` から呼ぶ。シミュレータでは動かないので実機で確かめる
 - ウィジェット: WidgetKit (Swift) ※後フェーズ。`@bacons/apple-targets` 等で App Extension として追加
 

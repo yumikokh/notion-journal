@@ -1,6 +1,8 @@
+import { Image } from 'expo-image';
 import { useMemo, useRef, useState } from 'react';
 import {
-  Image,
+  ActivityIndicator,
+  Alert,
   Modal,
   ScrollView,
   StyleSheet,
@@ -82,6 +84,13 @@ function CropContent({ source, busy, onCancel, onConfirm }: Props & { source: Cr
     };
   };
 
+  // A photo that is only in iCloud takes a while.
+  const [loaded, setLoaded] = useState(false);
+  const failed = () =>
+    Alert.alert('写真を読み込めませんでした', '通信を確かめるか、別の写真で試してください。', [
+      { text: 'OK', onPress: onCancel },
+    ]);
+
   const [confirmed, setConfirmed] = useState(false);
   const handleConfirm = () => {
     if (confirmed || busy) return;
@@ -111,6 +120,7 @@ function CropContent({ source, busy, onCancel, onConfirm }: Props & { source: Cr
 
         <View style={styles.frameWrap}>
           <View style={[styles.frame, { width: frameWidth, height: frameHeight }]}>
+            {!loaded && <ActivityIndicator color="#ffffff" style={StyleSheet.absoluteFill} />}
             <ScrollView
               style={styles.scroll}
               contentContainerStyle={displaySize}
@@ -124,8 +134,11 @@ function CropContent({ source, busy, onCancel, onConfirm }: Props & { source: Cr
               scrollEventThrottle={16}
               // Both axes scroll freely inside the fixed viewport.
               directionalLockEnabled={false}>
+              {/* React Native's own never finishes loading a `ph://` photo. */}
               <Image
-                source={{ uri: source.uri }}
+                source={source.uri}
+                onLoad={() => setLoaded(true)}
+                onError={failed}
                 style={{ width: displaySize.width, height: displaySize.height }}
               />
             </ScrollView>
@@ -144,6 +157,7 @@ function CropContent({ source, busy, onCancel, onConfirm }: Props & { source: Cr
           <PillButton
             onDark
             label="この範囲にする"
+            disabled={!loaded}
             busy={working}
             onPress={handleConfirm}
             style={styles.action}

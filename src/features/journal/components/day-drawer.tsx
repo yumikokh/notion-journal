@@ -126,7 +126,7 @@ export function DayDrawerContent({ date, onClose }: { date: string; onClose: () 
             )}
           </View>
           {!entry.coverUrl && !cover.uploading && (
-            <GlassIconButton icon={Camera} label="カバー写真を選ぶ" onPress={cover.pick} />
+            <GlassIconButton icon={Camera} label="カバー写真を選ぶ" onPress={cover.browse} />
           )}
           <GlassIconButton icon={X} label="閉じる" onPress={onClose} />
         </View>
@@ -141,7 +141,7 @@ export function DayDrawerContent({ date, onClose }: { date: string; onClose: () 
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
           showsVerticalScrollIndicator={false}>
-          <DayCover entry={entry} picker={cover} />
+          <DayCover entry={entry} loaded={query.data !== undefined} picker={cover} />
 
           {query.error && !query.data && (
             <ThemedText type="small" themeColor="textSecondary">
